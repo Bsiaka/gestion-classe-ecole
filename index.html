@@ -448,6 +448,50 @@ body.neon #authScreen input,body.neon #authScreen select,#authScreen input,#auth
 body.neon .form label,body.neon .toolbar label{color:#a8bfd0}
 .toolbar select{min-width:190px}
 @media print{body.neon{background:#fff;color:#000}header{border-bottom:none}}
+
+/* ===== Tableau de bord vivant (11/12/2026) : SVG maison, hors ligne ===== */
+.dash-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px;margin-top:14px}
+.dash-wide{grid-column:span 2}
+@media(max-width:900px){.dash-wide{grid-column:span 1}}
+.dash-card h2{margin:0 0 4px;font-size:19px}
+.dash-sous{margin:0 0 10px}
+.dash-svg{width:100%;height:auto;display:block}
+.dash-axe{stroke:var(--line);stroke-width:1}
+.dash-seuil{stroke:#f2b705;stroke-width:1.5;stroke-dasharray:5 4}
+.dash-barre{fill:var(--accent);rx:4;transform-origin:bottom;animation:dashMonte .7s ease both}
+.dash-barre.courante{fill:#22d3ee}
+body:not(.neon) .dash-barre.courante{fill:#0891b2}
+.dash-ligne{fill:none;stroke:#f2b705;stroke-width:2.5;stroke-linejoin:round;stroke-linecap:round}
+.dash-point{fill:#f2b705;stroke:#0d1622;stroke-width:1.5}
+.dash-txt{fill:var(--muted);font-size:12px;font-family:inherit}
+.dash-val{fill:var(--ink);font-size:13px;font-weight:800;font-family:inherit}
+body.neon .dash-txt{fill:#a8bfd0}
+body.neon .dash-val{fill:#e8f1f8}
+body.neon .dash-axe{stroke:rgba(148,197,220,.25)}
+@keyframes dashMonte{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.dash-barre{animation:none}}
+.dash-prog{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:6px 12px;border-radius:99px;font-weight:800}
+.dash-prog.hausse{background:rgba(34,197,94,.16);color:#15803d}
+.dash-prog.baisse{background:rgba(244,63,94,.14);color:#be123c}
+.dash-prog.stable{background:rgba(148,163,184,.18);color:var(--muted)}
+body.neon .dash-prog.hausse{color:#4ade80}
+body.neon .dash-prog.baisse{color:#fda4af}
+body.neon .dash-prog.stable{color:#a8bfd0}
+.dash-anneau-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.dash-anneau{width:150px;height:150px;flex:0 0 auto}
+.dash-legende{display:grid;gap:10px;font-size:15px}
+.dash-pastille{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:8px;vertical-align:-2px}
+.dash-liste{list-style:none;margin:8px 0;padding:0;display:grid;gap:6px}
+.dash-liste li{display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:10px;background:rgba(34,211,238,.07)}
+body:not(.neon) .dash-liste li{background:#eef6f8}
+.dash-medaille{font-size:22px;width:34px;text-align:center;flex:0 0 auto}
+.dash-rang{font-weight:900;color:var(--accent-fort);width:34px;text-align:center;flex:0 0 auto}
+body.neon .dash-rang{color:#22d3ee}
+.dash-nom{flex:1;min-width:0;overflow-wrap:anywhere}
+.dash-moy{font-weight:900;white-space:nowrap}
+.dash-soutien li{background:rgba(242,183,5,.10)}
+body:not(.neon) .dash-soutien li{background:#fff8dd}
+.dash-vide{padding:18px 6px;text-align:center}
 </style>
 </head>
 <body>
@@ -1172,9 +1216,101 @@ function renderAdmin(){
   zone.innerHTML=(compte&&compte.role==="admin")?panneauAdminHTML():"";
   if(compte&&compte.role==="admin") bindPanneauAdmin();
 }
+
+/* ===== Tableau de bord vivant : graphiques SVG maison, calculs existants réutilisés ===== */
+function dashNomCourt(nom,max=16){ nom=String(nom||""); return nom.length>max?nom.slice(0,max-1)+"…":nom; }
+function dashboardVivantHTML(ev,st){
+  const seuil=st.seuil;
+  const actives=activeEvaluations();
+  const serie=actives.map(e=>({ev:e,moy:stats(e).moyenneClasse}));
+  const garcons=state.students.filter(x=>x.sexe==="G").length;
+  const filles=state.students.filter(x=>x.sexe==="F").length;
+  const totalSexe=garcons+filles;
+  const classes=ranks(ev).complete.filter(x=>x.r.filled>0);
+  const top=classes.slice(0,5);
+  const soutien=classes.filter(x=>x.r.moyenne<seuil).sort((a,b)=>a.r.moyenne-b.r.moyenne);
+  const idxCourant=serie.findIndex(x=>x.ev.id===ev.id);
+  const precedent=idxCourant>0?serie[idxCourant-1]:null;
+  const ecart=(precedent&&serie[idxCourant].moy!==null&&precedent.moy!==null)?serie[idxCourant].moy-precedent.moy:null;
+
+  /* 1) Moyennes par composition : barres + courbe + seuil */
+  let evolution;
+  if(!serie.length){
+    evolution=`<div class="dash-vide"><p class="muted">📊 Aucune note saisie pour le moment.<br>La courbe des moyennes apparaîtra dès la première composition commencée.</p></div>`;
+  }else{
+    const W=560,H=230,g=34,haut=26,bas=42,zoneH=H-haut-bas,zoneW=W-g*2;
+    const pas=zoneW/serie.length, larg=Math.min(64,pas*.55);
+    const y=v=>haut+zoneH-(Math.max(0,Math.min(10,v))/10)*zoneH;
+    const barres=serie.map((x,i)=>{
+      const cx=g+pas*i+pas/2, yy=y(x.moy??0);
+      return `<rect class="dash-barre${x.ev.id===ev.id?" courante":""}" x="${(cx-larg/2).toFixed(1)}" y="${yy.toFixed(1)}" width="${larg.toFixed(1)}" height="${(haut+zoneH-yy).toFixed(1)}" rx="4" style="animation-delay:${i*0.08}s"><title>${esc(x.ev.nom)} : ${fmt(x.moy)} / 10</title></rect>
+      <text class="dash-val" x="${cx.toFixed(1)}" y="${(yy-7).toFixed(1)}" text-anchor="middle">${fmt(x.moy)}</text>
+      <text class="dash-txt" x="${cx.toFixed(1)}" y="${H-22}" text-anchor="middle">${esc(dashNomCourt(x.ev.nom))}</text>`;
+    }).join("");
+    const points=serie.map((x,i)=>`${(g+pas*i+pas/2).toFixed(1)},${y(x.moy??0).toFixed(1)}`).join(" ");
+    const cercles=serie.map((x,i)=>`<circle class="dash-point" cx="${(g+pas*i+pas/2).toFixed(1)}" cy="${y(x.moy??0).toFixed(1)}" r="4.5"><title>${esc(x.ev.nom)} : ${fmt(x.moy)} / 10</title></circle>`).join("");
+    evolution=`<svg class="dash-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Moyennes de classe par composition : ${serie.map(x=>esc(x.ev.nom)+" "+fmt(x.moy)+" sur 10").join(", ")}">
+      <line class="dash-axe" x1="${g}" y1="${haut+zoneH}" x2="${W-g}" y2="${haut+zoneH}"/>
+      <line class="dash-seuil" x1="${g}" y1="${y(seuil).toFixed(1)}" x2="${W-g}" y2="${y(seuil).toFixed(1)}"/>
+      <text class="dash-txt" x="${W-g}" y="${(y(seuil)-6).toFixed(1)}" text-anchor="end">seuil ${fmt(seuil,1)}</text>
+      ${barres}${serie.length>1?`<polyline class="dash-ligne" points="${points}"/>`:""}${cercles}
+    </svg>`;
+  }
+  const progression=ecart===null?"":`<p><span class="dash-prog ${ecart>0.005?"hausse":ecart<-0.005?"baisse":"stable"}">${ecart>0.005?"▲":ecart<-0.005?"▼":"＝"} ${ecart>0?"+":""}${fmt(ecart)} vs ${esc(precedent.ev.nom)}</span></p>`;
+
+  /* 2) Répartition garçons / filles : anneau */
+  let repartition;
+  if(!totalSexe){
+    repartition=`<div class="dash-vide"><p class="muted">👥 Aucun élève inscrit pour le moment.<br>Ajoute ta classe dans « Liste de classe ».</p></div>`;
+  }else{
+    const R=58,C=2*Math.PI*R,partF=filles/totalSexe;
+    repartition=`<div class="dash-anneau-wrap">
+      <svg class="dash-anneau" viewBox="0 0 150 150" role="img" aria-label="${garcons} garçons, ${filles} filles, ${totalSexe} élèves">
+        <circle cx="75" cy="75" r="${R}" fill="none" stroke="#22d3ee" stroke-width="20"/>
+        <circle cx="75" cy="75" r="${R}" fill="none" stroke="#f43f5e" stroke-width="20"
+          stroke-dasharray="${(C*partF).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/>
+        <text class="dash-val" x="75" y="72" text-anchor="middle" font-size="26">${totalSexe}</text>
+        <text class="dash-txt" x="75" y="92" text-anchor="middle">élèves</text>
+      </svg>
+      <div class="dash-legende">
+        <span><i class="dash-pastille" style="background:#22d3ee"></i><strong>${garcons} garçons</strong> (${fmt(garcons*100/totalSexe,1)} %)</span>
+        <span><i class="dash-pastille" style="background:#f43f5e"></i><strong>${filles} filles</strong> (${fmt(filles*100/totalSexe,1)} %)</span>
+      </div></div>`;
+  }
+
+  /* 3) Top 5 avec médailles */
+  const medailles=["🥇","🥈","🥉"];
+  const topHTML=top.length?`<ol class="dash-liste">${top.map((x,i)=>`<li>
+      <span class="${i<3?"dash-medaille":"dash-rang"}">${i<3?medailles[i]:(i+1)}</span>
+      <span class="dash-nom ${x.s.sexe==="F"?"rouge":""}"><strong>${esc(x.s.nom)} ${esc(x.s.prenoms)}</strong></span>
+      <span class="dash-moy">${fmt(x.r.moyenne)} / 10</span></li>`).join("")}</ol>
+    <button onclick="switchTab('ranking')">Voir tout le classement</button>`
+    :`<div class="dash-vide"><p class="muted">🏅 Aucune note pour ${esc(ev.nom)}.<br>Les premiers apparaîtront dès la saisie des notes.</p></div>`;
+
+  /* 4) Élèves à accompagner, avec douceur */
+  const soutienHTML=!classes.length
+    ?`<div class="dash-vide"><p class="muted">🌱 Rien à signaler pour le moment : aucune note saisie sur ${esc(ev.nom)}.</p></div>`
+    :!soutien.length
+    ?`<div class="dash-vide"><p class="muted">🎉 Toute la classe est à ${fmt(seuil,1)} ou plus sur ${esc(ev.nom)}. Bravo !</p></div>`
+    :`<p class="muted dash-sous">${soutien.length} élève(s) sous le seuil de ${fmt(seuil,1)} — un petit coup de pouce peut tout changer.</p>
+      <ul class="dash-liste dash-soutien">${soutien.slice(0,8).map(x=>`<li>
+        <span class="dash-medaille">🌱</span>
+        <span class="dash-nom ${x.s.sexe==="F"?"rouge":""}"><strong>${esc(x.s.nom)} ${esc(x.s.prenoms)}</strong></span>
+        <span class="dash-moy">${fmt(x.r.moyenne)} / 10</span></li>`).join("")}</ul>
+      ${soutien.length>8?`<p class="muted small">… et ${soutien.length-8} autre(s) élève(s) à accompagner.</p>`:""}`;
+
+  return `<div class="dash-grid">
+    <div class="card dash-card dash-wide"><h2>📈 Moyennes de la classe par composition</h2>
+      <p class="muted dash-sous">La composition affichée est en cyan clair, le seuil d'admission en pointillés dorés.</p>
+      ${evolution}${progression}</div>
+    <div class="card dash-card"><h2>👥 Garçons et filles</h2><p class="muted dash-sous">Répartition de la classe.</p>${repartition}</div>
+    <div class="card dash-card"><h2>🏆 Premiers de ${esc(ev.nom)}</h2><p class="muted dash-sous">Le top 5 du moment.</p>${topHTML}</div>
+    <div class="card dash-card"><h2>🌱 Élèves à accompagner</h2>${soutienHTML}</div>
+  </div>`;
+}
+
 function renderDashboard(){
-  const ev=currentEval(), st=stats(ev), {complete}=ranks(ev);
-  const top=complete.slice(0,5);
+  const ev=currentEval(), st=stats(ev);
   document.getElementById("tab-dashboard").innerHTML=compositionBarHTML()+`
   <div class="grid">
     <div class="card"><div class="kpi">${st.effectif}</div><div class="label">Élèves : ${state.students.filter(s=>s.sexe==="G").length} garçons, <span class="rouge">${state.students.filter(s=>s.sexe==="F").length} filles</span></div></div>
@@ -1183,16 +1319,11 @@ function renderDashboard(){
     <div class="card"><div class="kpi">${st.admis}</div><div class="label">À ${fmt(st.seuil,1)} ou plus (${fmt(st.pctAdmis,1)} % des présents)</div></div>
     <div class="card"><div class="kpi">${st.incomplete}</div><div class="label">Élèves sans notes complètes</div></div>
   </div>
+  ${dashboardVivantHTML(ev,st)}
   <div style="height:14px"></div>
-  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-    <div class="card"><h2>Moyenne par matière</h2>
-      ${st.subjectAverages.map(x=>`<div class="bar-row"><span>${esc(x.matiere)}</span><span class="bar"><i style="width:${x.moyenne===null?0:Math.min(100,x.moyenne/x.max*100)}%"></i></span><strong>${fmt(x.moyenne)}/${x.max}</strong></div>`).join("")}
-      <p class="muted small">Absent et élève sans note comptent 0, avec le même coefficient de division pour tous.</p>
-    </div>
-    <div class="card"><h2>Premiers du classement</h2>
-      ${top.length?`<ol>${top.map(x=>`<li><strong>${esc(x.s.nom)} ${esc(x.s.prenoms)}</strong> — ${fmt(x.r.moyenne)} / 10</li>`).join("")}</ol>`:'<p class="muted">Aucune note complète pour cette évaluation.</p>'}
-      <button onclick="switchTab('ranking')">Voir tout le classement</button>
-    </div>
+  <div class="card"><h2>Moyenne par matière</h2>
+    ${st.subjectAverages.map(x=>`<div class="bar-row"><span>${esc(x.matiere)}</span><span class="bar"><i style="width:${x.moyenne===null?0:Math.min(100,x.moyenne/x.max*100)}%"></i></span><strong>${fmt(x.moyenne)}/${x.max}</strong></div>`).join("")}
+    <p class="muted small">Absent et élève sans note comptent 0, avec le même coefficient de division pour tous.</p>
   </div>
 `;
 }
