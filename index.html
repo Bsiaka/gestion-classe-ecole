@@ -892,7 +892,7 @@ function programmerSync(){
     if(syncEnCours) return programmerSync();
     syncEnCours=true; etatSync("☁️ Synchronisation…");
     try{ await firebaseEnvoyer(); etatSync("☁️ Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})); }
-    catch(e){ etatSync("⚠️ Hors ligne — données gardées sur l'appareil"); }
+    catch(e){ etatSync("⚠️ Non synchronisé — déconnecte-toi puis reconnecte-toi"); }
     syncEnCours=false;
   },2500);
 }
@@ -2308,6 +2308,7 @@ function sectionComplete(){
 }
 function deconnexion(){
   save();
+  if(window.firebase&&firebase.apps.length) firebase.auth().signOut().catch(()=>{});
   sessionStorage.removeItem("section-enseignant");
   sessionStorage.removeItem("section-ouverte");
   afficherAuth();
