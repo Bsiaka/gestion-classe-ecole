@@ -536,6 +536,58 @@ body:not(.neon) .dash-soutien li{background:#fff8dd}
   #printArea .fiche table th:nth-child(3){width:16%}
   #printArea .code-verif{page-break-inside:avoid}
 }
+
+/* ===== Mode présentation (lecture seule, sombre cyan) ===== */
+.pres-overlay{position:fixed;inset:0;z-index:9999;background:radial-gradient(1100px 650px at 50% -10%,#123043 0%,#0a0f16 55%);color:#e8f1f8;display:flex;flex-direction:column;font-family:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif}
+.pres-progress{height:5px;background:rgba(148,197,220,.18);flex:0 0 auto}
+.pres-progress i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#f2b705);transition:width .35s ease}
+.pres-slide{flex:1;overflow-y:auto;overflow-x:hidden;width:100%;max-width:1120px;margin:0 auto;padding:clamp(18px,4vh,44px) clamp(16px,4vw,48px);box-sizing:border-box;display:flex;flex-direction:column;justify-content:safe center;animation:presEntre .35s ease both}
+@keyframes presEntre{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.pres-slide{animation:none}.pres-progress i{transition:none}}
+.pres-slide h1{font-size:clamp(34px,7vw,64px);line-height:1.08;margin:8px 0;color:#fff;overflow-wrap:anywhere}
+.pres-slide h2{font-size:clamp(26px,4.5vw,42px);line-height:1.15;margin:0 0 8px;color:#fff;overflow-wrap:anywhere}
+.pres-sur{color:#22d3ee;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:clamp(12px,2vw,15px)}
+.pres-sous{color:#a8bfd0;font-size:clamp(16px,2.6vw,22px);line-height:1.5;margin:6px 0}
+.pres-infos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:12px;margin-top:22px}
+.pres-info{background:rgba(17,25,39,.82);border:1px solid rgba(34,211,238,.28);border-radius:16px;padding:16px 18px;min-width:0}
+.pres-info .lab{color:#a8bfd0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.pres-info .val{font-size:clamp(19px,3vw,27px);font-weight:850;color:#fff;margin-top:5px;overflow-wrap:anywhere}
+.pres-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:14px;margin-top:20px}
+.pres-kpi{background:rgba(17,25,39,.82);border:1px solid rgba(34,211,238,.28);border-radius:18px;padding:22px;text-align:center;min-width:0}
+.pres-kpi .n{font-size:clamp(38px,7vw,62px);font-weight:900;color:#22d3ee;line-height:1}
+.pres-kpi .n.dore{color:#f2b705}
+.pres-kpi .l{color:#a8bfd0;font-size:clamp(14px,2.2vw,18px);margin-top:9px;line-height:1.4}
+.pres-carte{background:rgba(17,25,39,.82);border:1px solid rgba(34,211,238,.28);border-radius:18px;padding:clamp(14px,3vw,26px);margin-top:16px;min-width:0}
+.pres-duo{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;align-items:start}
+.pres-overlay .dash-txt{fill:#a8bfd0}.pres-overlay .dash-val{fill:#e8f1f8}
+.pres-overlay .dash-axe{stroke:rgba(148,197,220,.3)}
+.pres-overlay .dash-liste li{background:rgba(34,211,238,.09);min-height:52px;font-size:clamp(16px,2.6vw,21px)}
+.pres-overlay .dash-soutien li{background:rgba(242,183,5,.12)}
+.pres-overlay .rouge{color:#fb7185}
+.pres-overlay .muted{color:#a8bfd0}
+.pres-bar-row{display:grid;grid-template-columns:minmax(0,1.2fr) 2fr 64px;gap:12px;align-items:center;margin:12px 0;font-size:clamp(14px,2.4vw,18px)}
+.pres-bar-row .bar{background:rgba(148,197,220,.18)}
+.pres-bar-row .bar i{background:linear-gradient(90deg,#0891b2,#22d3ee)}
+.pres-vide{text-align:center;padding:34px 10px;color:#a8bfd0;font-size:clamp(17px,3vw,23px);line-height:1.6}
+.pres-nav{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:10px clamp(10px,3vw,28px) calc(12px + env(safe-area-inset-bottom));background:rgba(10,15,22,.88);border-top:1px solid rgba(34,211,238,.22)}
+.pres-nav button{min-height:48px;min-width:48px;padding:10px 18px;border-radius:12px;border:1.5px solid rgba(34,211,238,.45);background:rgba(34,211,238,.10);color:#e8f1f8;font-weight:800;font-size:16px;cursor:pointer}
+.pres-nav button:hover{background:rgba(34,211,238,.22)}
+.pres-nav button:disabled{opacity:.35;cursor:default}
+.pres-nav .pres-quitter{border-color:rgba(242,183,5,.55);color:#fde68a;background:rgba(242,183,5,.10)}
+.pres-points{display:flex;gap:2px;flex:1;justify-content:center;flex-wrap:wrap}
+.pres-points button{min-width:44px;min-height:44px;padding:0;border:0;background:transparent;color:#5b7a8d;font-size:15px}
+.pres-points button.actif{color:#22d3ee;font-size:19px}
+.pres-compteur{color:#a8bfd0;font-weight:700;white-space:nowrap}
+@media(max-width:700px){.pres-points{display:none}.pres-compteur{flex:1;text-align:center}}
+@media(max-width:560px){.pres-nav button{padding:10px 12px}.pres-bar-row{grid-template-columns:minmax(0,1fr) 1.2fr 56px;gap:8px}}
+
+.pres-overlay .pres-nav button{background:rgba(34,211,238,.10)!important;color:#e8f1f8!important;border:1.5px solid rgba(34,211,238,.45)!important;box-shadow:none!important}
+.pres-overlay .pres-nav button:hover{background:rgba(34,211,238,.24)!important}
+.pres-overlay .pres-nav .pres-quitter{background:rgba(242,183,5,.10)!important;color:#fde68a!important;border-color:rgba(242,183,5,.55)!important}
+.pres-overlay .pres-points button{background:transparent!important;border:0!important;color:#5b7a8d!important}
+.pres-overlay .pres-points button.actif{color:#22d3ee!important}
+.pres-overlay .pres-nav button:disabled{opacity:.35}
+@media print{.pres-overlay{display:none!important}}
 </style>
 </head>
 <body>
@@ -546,6 +598,7 @@ body:not(.neon) .dash-soutien li{background:#fff8dd}
 <div class="group"><span class="group-title">Ma section</span><div class="row" id="sectionInfo"></div></div>
 <div class="group"><span class="group-title">Affichage</span><div class="row">
 <button class="secondary" id="themeBtn">Thème néon futuriste</button>
+<button id="presBtn" title="Présenter la classe en plein écran, lecture seule">🎬 Présentation</button>
 </div></div>
 <div class="group"><span class="group-title">Année scolaire</span><div class="row">
 <label>Année<select id="anneeInput" style="width:150px" aria-label="Année scolaire"></select></label>
@@ -1353,9 +1406,198 @@ function dashboardVivantHTML(ev,st){
   </div>`;
 }
 
+
+/* ===== Mode présentation : plein écran lecture seule =====
+   Aucune donnée n'est modifiable ici : on ne fait que lire state,
+   stats() et ranks(), comme le tableau de bord vivant. */
+let presIndex=0, presSlides=[], presOverflowAvant="";
+function presGraphique(ev,st){
+  const serie=activeEvaluations().map(e=>({ev:e,moy:stats(e).moyenneClasse}));
+  if(!serie.length) return `<div class="pres-vide">📊 Aucune note saisie pour le moment.<br>La courbe apparaîtra dès la première composition commencée.</div>`;
+  const W=640,H=300,g=40,haut=34,bas=48,zoneH=H-haut-bas,zoneW=W-g*2;
+  const pas=zoneW/serie.length,larg=Math.min(76,pas*.55);
+  const y=v=>haut+zoneH-(Math.max(0,Math.min(10,v))/10)*zoneH;
+  const barres=serie.map((x,i)=>{
+    const cx=g+pas*i+pas/2,yy=y(x.moy??0);
+    return `<rect class="dash-barre${x.ev.id===ev.id?" courante":""}" x="${(cx-larg/2).toFixed(1)}" y="${yy.toFixed(1)}" width="${larg.toFixed(1)}" height="${(haut+zoneH-yy).toFixed(1)}" rx="5"><title>${esc(x.ev.nom)} : ${fmt(x.moy)} / 10</title></rect>
+    <text class="dash-val" x="${cx.toFixed(1)}" y="${(yy-9).toFixed(1)}" text-anchor="middle" font-size="16">${fmt(x.moy)}</text>
+    <text class="dash-txt" x="${cx.toFixed(1)}" y="${H-26}" text-anchor="middle" font-size="14">${esc(dashNomCourt(x.ev.nom,18))}</text>`;
+  }).join("");
+  const points=serie.map((x,i)=>`${(g+pas*i+pas/2).toFixed(1)},${y(x.moy??0).toFixed(1)}`).join(" ");
+  const cercles=serie.map((x,i)=>`<circle class="dash-point" cx="${(g+pas*i+pas/2).toFixed(1)}" cy="${y(x.moy??0).toFixed(1)}" r="5.5"><title>${esc(x.ev.nom)} : ${fmt(x.moy)} / 10</title></circle>`).join("");
+  return `<svg class="dash-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Moyennes de classe par composition : ${serie.map(x=>esc(x.ev.nom)+" "+fmt(x.moy)+" sur 10").join(", ")}">
+    <line class="dash-axe" x1="${g}" y1="${haut+zoneH}" x2="${W-g}" y2="${haut+zoneH}"/>
+    <line class="dash-seuil" x1="${g}" y1="${y(st.seuil).toFixed(1)}" x2="${W-g}" y2="${y(st.seuil).toFixed(1)}"/>
+    <text class="dash-txt" x="${W-g}" y="${(y(st.seuil)-8).toFixed(1)}" text-anchor="end" font-size="14">seuil ${fmt(st.seuil,1)}</text>
+    ${barres}${serie.length>1?`<polyline class="dash-ligne" points="${points}"/>`:""}${cercles}</svg>`;
+}
+function presentationSlides(){
+  const ev=currentEval(), st=stats(ev), s=state.settings, o=s.officiel||{};
+  const garcons=state.students.filter(x=>x.sexe==="G").length;
+  const filles=state.students.filter(x=>x.sexe==="F").length;
+  const totalSexe=garcons+filles;
+  const classes=ranks(ev).complete.filter(x=>x.r.filled>0);
+  const top=classes.slice(0,5);
+  const soutien=classes.filter(x=>x.r.moyenne<st.seuil).sort((a,b)=>a.r.moyenne-b.r.moyenne);
+  const serie=activeEvaluations().map(e=>({ev:e,moy:stats(e).moyenneClasse}));
+  const idx=serie.findIndex(x=>x.ev.id===ev.id);
+  const precedent=idx>0?serie[idx-1]:null;
+  const ecart=(precedent&&serie[idx].moy!==null&&precedent.moy!==null)?serie[idx].moy-precedent.moy:null;
+  const medailles=["🥇","🥈","🥉"];
+  const info=(lab,val)=>val?`<div class="pres-info"><div class="lab">${lab}</div><div class="val">${esc(val)}</div></div>`:"";
+
+  const couverture=`<div class="pres-sur">Présentation de la classe</div>
+    <h1>${esc(s.etablissement||"Notre école")}</h1>
+    <p class="pres-sous">Classe de <strong>${esc(s.classe||"—")}</strong>${s.annee?` · Année scolaire ${esc(s.annee)}`:""}<br>${esc(ev.nom)}</p>
+    <div class="pres-infos">
+      ${info("Maître du cours",o.maitre||s.enseignant)}
+      ${info("Directeur",o.directeur)}
+      ${info("Composition",ev.nom)}
+      ${info("Année scolaire",s.annee)}
+    </div>`;
+
+  const chiffres=`<div class="pres-sur">Chiffres clés</div><h2>${esc(ev.nom)} en un coup d'œil</h2>
+    <div class="pres-kpis">
+      <div class="pres-kpi"><div class="n">${st.effectif}</div><div class="l">élèves dans la classe<br>${garcons} garçons · ${filles} filles</div></div>
+      <div class="pres-kpi"><div class="n">${fmt(st.moyenneClasse)}</div><div class="l">moyenne de la classe / 10</div></div>
+      <div class="pres-kpi"><div class="n dore">${fmt(st.pctAdmis,1)} %</div><div class="l">à ${fmt(st.seuil,1)} ou plus<br>${st.admis} élève(s) sur ${st.presents} présent(s)</div></div>
+      <div class="pres-kpi"><div class="n">${ecart===null?"—":(ecart>0?"+":"")+fmt(ecart)}</div><div class="l">${ecart===null?"progression<br>pas encore de composition précédente":`progression<br>${ecart>0.005?"▲ en hausse":ecart<-0.005?"▼ en baisse":"＝ stable"} vs ${esc(precedent.ev.nom)}`}</div></div>
+    </div>
+    ${st.effectif?"":`<div class="pres-vide">👥 Aucun élève inscrit pour le moment.</div>`}`;
+
+  const evolution=`<div class="pres-sur">Évolution</div><h2>Moyennes de la classe par composition</h2>
+    <p class="pres-sous">La composition présentée est en cyan clair, le seuil d'admission en pointillés dorés.</p>
+    <div class="pres-carte">${presGraphique(ev,st)}</div>`;
+
+  let anneau;
+  if(!totalSexe){ anneau=`<div class="pres-vide">👥 Aucun élève inscrit pour le moment.</div>`; }
+  else{
+    const R=58,C=2*Math.PI*R,partF=filles/totalSexe;
+    anneau=`<div class="dash-anneau-wrap" style="justify-content:center">
+      <svg class="dash-anneau" viewBox="0 0 150 150" role="img" aria-label="${garcons} garçons, ${filles} filles, ${totalSexe} élèves">
+        <circle cx="75" cy="75" r="${R}" fill="none" stroke="#22d3ee" stroke-width="20"/>
+        <circle cx="75" cy="75" r="${R}" fill="none" stroke="#f43f5e" stroke-width="20"
+          stroke-dasharray="${(C*partF).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 75 75)"/>
+        <text class="dash-val" x="75" y="72" text-anchor="middle" font-size="26">${totalSexe}</text>
+        <text class="dash-txt" x="75" y="92" text-anchor="middle">élèves</text>
+      </svg>
+      <div class="dash-legende">
+        <span><i class="dash-pastille" style="background:#22d3ee"></i><strong>${garcons} garçons</strong> (${fmt(garcons*100/totalSexe,1)} %)</span>
+        <span><i class="dash-pastille" style="background:#f43f5e"></i><strong>${filles} filles</strong> (${fmt(filles*100/totalSexe,1)} %)</span>
+      </div></div>`;
+  }
+  const matieres=st.subjectAverages.some(x=>x.moyenne!==null)
+    ? st.subjectAverages.map(x=>`<div class="pres-bar-row"><span>${esc(x.matiere)}</span><span class="bar"><i style="width:${x.moyenne===null?0:Math.min(100,x.moyenne/x.max*100)}%"></i></span><strong>${fmt(x.moyenne)}/${x.max}</strong></div>`).join("")
+    : `<div class="pres-vide">📚 Aucune note saisie pour ${esc(ev.nom)}.</div>`;
+  const repartition=`<div class="pres-sur">La classe</div><h2>Garçons, filles et matières</h2>
+    <div class="pres-duo">
+      <div class="pres-carte"><h3 style="margin:0 0 12px;font-size:clamp(19px,3vw,25px)">👥 Répartition</h3>${anneau}</div>
+      <div class="pres-carte"><h3 style="margin:0 0 12px;font-size:clamp(19px,3vw,25px)">📚 Moyenne par matière</h3>${matieres}</div>
+    </div>`;
+
+  const topSlide=`<div class="pres-sur">Félicitations</div><h2>🏆 Les premiers de ${esc(ev.nom)}</h2>
+    ${top.length?`<div class="pres-carte"><ol class="dash-liste">${top.map((x,i)=>`<li>
+      <span class="${i<3?"dash-medaille":"dash-rang"}">${i<3?medailles[i]:(i+1)}</span>
+      <span class="dash-nom ${x.s.sexe==="F"?"rouge":""}"><strong>${esc(x.s.nom)} ${esc(x.s.prenoms)}</strong></span>
+      <span class="dash-moy">${fmt(x.r.moyenne)} / 10</span></li>`).join("")}</ol></div>
+    <p class="pres-sous">Bravo à eux, et bravo à toute la classe pour le travail fourni. 🌟</p>`
+    :`<div class="pres-vide">🏅 Aucune note pour ${esc(ev.nom)}.<br>Les premiers apparaîtront dès la saisie des notes.</div>`}`;
+
+  const soutienSlide=`<div class="pres-sur">Accompagnement</div><h2>🌱 Élèves à accompagner</h2>
+    ${!classes.length?`<div class="pres-vide">🌱 Rien à signaler pour le moment : aucune note saisie sur ${esc(ev.nom)}.</div>`
+    :!soutien.length?`<div class="pres-vide">🎉 Toute la classe est à ${fmt(st.seuil,1)} ou plus sur ${esc(ev.nom)}.<br>Bravo à toutes et à tous !</div>`
+    :`<p class="pres-sous">Chaque élève avance à son rythme : un petit coup de pouce peut tout changer.</p>
+      <div class="pres-carte"><ul class="dash-liste dash-soutien">${soutien.slice(0,8).map(x=>`<li>
+        <span class="dash-medaille">🌱</span>
+        <span class="dash-nom ${x.s.sexe==="F"?"rouge":""}"><strong>${esc(x.s.nom)} ${esc(x.s.prenoms)}</strong></span>
+        <span class="dash-moy">${fmt(x.r.moyenne)} / 10</span></li>`).join("")}</ul>
+      ${soutien.length>8?`<p class="muted">… et ${soutien.length-8} autre(s) élève(s) à accompagner.</p>`:""}</div>`}`;
+
+  const conclusion=`<div class="pres-sur">Conclusion</div><h1>Merci ! 🙏</h1>
+    <p class="pres-sous">${esc(s.etablissement||"Notre école")} · Classe de ${esc(s.classe||"—")}${s.annee?` · ${esc(s.annee)}`:""}<br>
+    ${esc(ev.nom)}${st.moyenneClasse!==null?` — moyenne de la classe : <strong>${fmt(st.moyenneClasse)} / 10</strong>`:""}</p>
+    <p class="pres-sous">Continuons à apprendre, ensemble, jour après jour. 📚✨</p>`;
+
+  return [couverture,chiffres,evolution,repartition,topSlide,soutienSlide,conclusion];
+}
+function presAfficher(){
+  const ov=document.getElementById("presentationOverlay");
+  if(!ov) return;
+  ov.querySelector(".pres-slide").innerHTML=presSlides[presIndex];
+  ov.querySelector(".pres-progress i").style.width=((presIndex+1)*100/presSlides.length)+"%";
+  ov.querySelector(".pres-compteur").textContent=(presIndex+1)+" / "+presSlides.length;
+  ov.querySelector(".pres-prev").disabled=presIndex===0;
+  ov.querySelector(".pres-next").disabled=presIndex===presSlides.length-1;
+  ov.querySelectorAll(".pres-points button").forEach((b,i)=>{
+    b.classList.toggle("actif",i===presIndex);
+    b.setAttribute("aria-current",i===presIndex?"true":"false");
+  });
+  ov.querySelector(".pres-slide").scrollTop=0;
+}
+function presAller(i){
+  presIndex=Math.max(0,Math.min(presSlides.length-1,i));
+  presAfficher();
+}
+function presClavier(e){
+  if(e.key==="Escape"){ fermerPresentation(); }
+  else if(e.key==="ArrowRight"||e.key===" "||e.key==="PageDown"){ e.preventDefault(); presAller(presIndex+1); }
+  else if(e.key==="ArrowLeft"||e.key==="PageUp"){ e.preventDefault(); presAller(presIndex-1); }
+  else if(e.key==="Home"){ presAller(0); }
+  else if(e.key==="End"){ presAller(presSlides.length-1); }
+}
+function ouvrirPresentation(){
+  if(document.getElementById("presentationOverlay")) return;
+  presSlides=presentationSlides();
+  presIndex=0;
+  const ov=document.createElement("div");
+  ov.id="presentationOverlay";
+  ov.className="pres-overlay";
+  ov.setAttribute("role","dialog");
+  ov.setAttribute("aria-modal","true");
+  ov.setAttribute("aria-label","Mode présentation, lecture seule");
+  ov.innerHTML=`<div class="pres-progress"><i></i></div>
+    <div class="pres-slide"></div>
+    <div class="pres-nav">
+      <button class="pres-quitter" title="Quitter la présentation (Échap)">✕ Quitter</button>
+      <button class="pres-prev" title="Diapositive précédente (←)">← Précédent</button>
+      <div class="pres-points">${presSlides.map((_,i)=>`<button data-pres-point="${i}" aria-label="Diapositive ${i+1}">●</button>`).join("")}</div>
+      <span class="pres-compteur"></span>
+      <button class="pres-next" title="Diapositive suivante (→)">Suivant →</button>
+    </div>`;
+  document.body.appendChild(ov);
+  presOverflowAvant=document.body.style.overflow;
+  document.body.style.overflow="hidden";
+  ov.querySelector(".pres-quitter").onclick=fermerPresentation;
+  ov.querySelector(".pres-prev").onclick=()=>presAller(presIndex-1);
+  ov.querySelector(".pres-next").onclick=()=>presAller(presIndex+1);
+  ov.querySelectorAll("[data-pres-point]").forEach(b=>b.onclick=()=>presAller(Number(b.dataset.presPoint)));
+  let toucheX=null;
+  ov.addEventListener("touchstart",e=>{toucheX=e.changedTouches[0].clientX;},{passive:true});
+  ov.addEventListener("touchend",e=>{
+    if(toucheX===null) return;
+    const dx=e.changedTouches[0].clientX-toucheX;
+    if(dx<-50) presAller(presIndex+1);
+    else if(dx>50) presAller(presIndex-1);
+    toucheX=null;
+  },{passive:true});
+  document.addEventListener("keydown",presClavier);
+  presAfficher();
+  ov.querySelector(".pres-next").focus();
+  if(ov.requestFullscreen){ ov.requestFullscreen().catch(()=>{}); }
+}
+function fermerPresentation(){
+  const ov=document.getElementById("presentationOverlay");
+  if(!ov) return;
+  document.removeEventListener("keydown",presClavier);
+  ov.remove();
+  document.body.style.overflow=presOverflowAvant;
+  if(document.fullscreenElement && document.exitFullscreen){ document.exitFullscreen().catch(()=>{}); }
+}
+
 function renderDashboard(){
   const ev=currentEval(), st=stats(ev);
   document.getElementById("tab-dashboard").innerHTML=compositionBarHTML()+`
+  <div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button onclick="ouvrirPresentation()" style="min-height:48px">🎬 Mode présentation</button></div>
   <div class="grid">
     <div class="card"><div class="kpi">${st.effectif}</div><div class="label">Élèves : ${state.students.filter(s=>s.sexe==="G").length} garçons, <span class="rouge">${state.students.filter(s=>s.sexe==="F").length} filles</span></div></div>
     <div class="card"><div class="kpi">${st.complete}</div><div class="label">Élèves classés (${esc(ev.nom)})</div></div>
@@ -2896,6 +3138,7 @@ boutonFuyant("dockCrea","creaBtn",()=>
   document.getElementById("creaCode").value===document.getElementById("creaCode2").value,
   "indiceCrea","Tout est rempli, le bouton est rangé. Crée ta section !");
 
+document.getElementById("presBtn").onclick=ouvrirPresentation;
 renderAll(false);
 if(compteConnecte()) ouvrirSection(compteConnecte()); else afficherAuth();
 
