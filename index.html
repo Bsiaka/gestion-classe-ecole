@@ -809,14 +809,14 @@ async function chargerFirebase(){
 async function firebaseEnvoyer(){
   const db=await chargerFirebase(); if(!db) return "non configuré";
   const lot=db.batch();
-  lireComptes().forEach(c=>lot.set(db.collection("comptes").doc(c.pseudo),c));
+  lireComptes().forEach(c=>lot.set(db.collection("comptes").doc(c.pseudo),JSON.parse(JSON.stringify(c))));
   lireComptes().forEach(c=>{
     const brut=localStorage.getItem("gestion-classe-section-"+c.pseudo);
     if(brut) lot.set(db.collection("sections").doc(c.pseudo),{donnees:brut,maj:new Date().toISOString()});
   });
-  lireSignalements().forEach(s=>lot.set(db.collection("signalements").doc(s.id),s));
+  lireSignalements().forEach(s=>lot.set(db.collection("signalements").doc(s.id),JSON.parse(JSON.stringify(s))));
   await lot.commit();
-  return "envoyé";
+  return lireComptes().length+" compte(s), "+lireSignalements().length+" signalement(s)";
 }
 async function firebaseRecevoir(){
   const db=await chargerFirebase(); if(!db) return "non configuré";
@@ -917,12 +917,12 @@ function bindPanneauAdmin(){
   };
   const fbEnv=document.getElementById("fbEnvoyer");
   if(fbEnv) fbEnv.onclick=async()=>{ fbEtat.textContent="Envoi en cours…";
-    try{ fbEtat.textContent="✅ Données envoyées vers Firebase."; await firebaseEnvoyer(); }
-    catch(e){ fbEtat.textContent="❌ Échec de l'envoi : "+e.message; } };
+    try{ const bilan=await firebaseEnvoyer(); fbEtat.textContent="✅ Données envoyées vers Firebase : "+bilan+"."; }
+    catch(e){ fbEtat.textContent="❌ Échec de l'envoi : "+(e.code||e.message||e); } };
   const fbRec=document.getElementById("fbRecevoir");
   if(fbRec) fbRec.onclick=async()=>{ fbEtat.textContent="Réception en cours…";
     try{ await firebaseRecevoir(); alert("✅ Données reçues depuis Firebase."); renderAll(true); }
-    catch(e){ fbEtat.textContent="❌ Échec de la réception : "+e.message; } };
+    catch(e){ fbEtat.textContent="❌ Échec de la réception : "+(e.code||e.message||e); } };
   const imp=document.getElementById("adminImport");
   if(imp) imp.onchange=()=>{
     const fichier=imp.files[0]; if(!fichier) return;
