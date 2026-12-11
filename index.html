@@ -2410,7 +2410,7 @@ document.getElementById("loginBtn").onclick=async()=>{
   if(!compte) return err.textContent="Pseudonyme inconnu. Crée ta section si c'est ta première fois.";
   if(await hacherCode(code)!==compte.codeHash) return err.textContent="Code d'accès incorrect.";
   if(compte.bloque) return err.textContent="Accès bloqué par l'administrateur. Contacte l'administration de l'école.";
-  try{ await firebaseAuthEnseignant(pseudo,code); }catch(e){}
+  try{ await firebaseAuthEnseignant(pseudo,code); }catch(e){ etatSync("⚠️ Authentification Firebase refusée : "+(e.code||e.message)); }
   err.textContent="";
   animationOuverture(compte);
 };
