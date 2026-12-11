@@ -793,6 +793,32 @@ const FIREBASE_CONFIG_DEFAUT={apiKey:"AIzaSyDX8DIOvzkOoZhM9D7vFxVTonATseGD1YY",
   storageBucket:"gestion-classe-ecole.firebasestorage.app",messagingSenderId:"230888660235",
   appId:"1:230888660235:web:9ef7aa00624232a246560e"};
 function lireConfigFirebase(){ try{return JSON.parse(localStorage.getItem(FIREBASE_CONFIG_KEY))||FIREBASE_CONFIG_DEFAUT}catch(e){return FIREBASE_CONFIG_DEFAUT} }
+
+/* Authentification réelle par enseignant (e-mail technique + mot de passe dérivé du code) */
+async function firebaseAuthEnseignant(pseudo,code){
+  const cfg=lireConfigFirebase(); if(!cfg) return null;
+  const charger=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+  if(!window.firebase){
+    await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+    await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js");
+    await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
+  }
+  if(!firebase.apps.length) firebase.initializeApp(cfg);
+  const email=pseudo+"@gestion-classe-ecole.app";
+  const motDePasse=await hacherCode("firebase:"+pseudo+":"+code);
+  let cred;
+  try{ cred=await firebase.auth().signInWithEmailAndPassword(email,motDePasse); }
+  catch(e){
+    if(e.code==="auth/user-not-found"||e.code==="auth/invalid-credential"||e.code==="auth/invalid-login-credentials"){
+      try{ cred=await firebase.auth().createUserWithEmailAndPassword(email,motDePasse); }
+      catch(e2){ if(e2.code==="auth/email-already-in-use") throw e; throw e2; }
+    }else throw e;
+  }
+  const comptes=lireComptes();
+  const c=comptes.find(x=>x.pseudo===pseudo);
+  if(c&&c.uid!==cred.user.uid){ c.uid=cred.user.uid; localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes)); }
+  return cred.user.uid;
+}
 async function chargerFirebase(){
   const cfg=lireConfigFirebase();
   if(!cfg||!cfg.apiKey||!cfg.projectId) return null;
@@ -802,7 +828,8 @@ async function chargerFirebase(){
   await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
   await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js");
   if(!firebase.apps.length) firebase.initializeApp(cfg);
-  if(!firebase.auth().currentUser) await firebase.auth().signInAnonymously();
+  const user=firebase.auth().currentUser;
+  if(!user||user.isAnonymous) throw new Error("authentification enseignant requise");
   fbDb=firebase.firestore();
   return fbDb;
 }
@@ -2353,6 +2380,7 @@ document.getElementById("creaBtn").onclick=async()=>{
   if(comptes.some(c=>c.pseudo===pseudo)) return err.textContent="Ce pseudonyme est déjà pris, choisis-en un autre.";
   const compte={pseudo,nom,prenoms,classe,role:pseudo==="bsiaka"?"admin":"enseignant",codeHash:await hacherCode(code),creeLe:new Date().toISOString()};
   comptes.push(compte); ecrireComptes(comptes);
+  try{ compte.uid=await firebaseAuthEnseignant(pseudo,code); ecrireComptes(comptes); }catch(e){}
   err.textContent="";
   animationOuverture(compte);
 };
@@ -2364,6 +2392,7 @@ document.getElementById("loginBtn").onclick=async()=>{
   if(!compte) return err.textContent="Pseudonyme inconnu. Crée ta section si c'est ta première fois.";
   if(await hacherCode(code)!==compte.codeHash) return err.textContent="Code d'accès incorrect.";
   if(compte.bloque) return err.textContent="Accès bloqué par l'administrateur. Contacte l'administration de l'école.";
+  try{ await firebaseAuthEnseignant(pseudo,code); }catch(e){}
   err.textContent="";
   animationOuverture(compte);
 };
