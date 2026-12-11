@@ -582,7 +582,7 @@ function normalizeState(){
   ensureClasses();
 }
 normalizeState();
-function save(){ snapshotCurrent(); localStorage.setItem(cleDonneesActuelle, JSON.stringify(state)); }
+function save(){ snapshotCurrent(); localStorage.setItem(cleDonneesActuelle, JSON.stringify(state)); programmerSync(); }
 function esc(s){ return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function fmt(n,d=2){ return n===null||n===undefined||Number.isNaN(n) ? "—" : Number(n).toFixed(d).replace(".",","); }
 function currentEval(){ return state.evaluations.find(e=>e.id===currentEvalId) || state.evaluations[0]; }
@@ -762,7 +762,7 @@ function signalerErreur(){
     liste.push({id:"sig-"+Date.now(),pseudo:compte?compte.pseudo:"?",
       enseignant:compte?(compte.nom+" "+compte.prenoms+" ("+compte.classe+")"):"?",
       texte,date:new Date().toISOString(),traite:false});
-    localStorage.setItem(SIGNALEMENTS_KEY,JSON.stringify(liste));
+    localStorage.setItem(SIGNALEMENTS_KEY,JSON.stringify(liste)); programmerSync();
     fond.remove();
     alert("Merci ! Ton signalement a été transmis à l'administrateur.");
   };
@@ -848,6 +848,42 @@ function panneauFirebaseHTML(){
     <button class="secondary" id="fbRecevoir">⬇ Recevoir depuis Firebase</button>
   </p>
   <p class="muted" id="fbEtat">${cfg.projectId?"Projet configuré : "+esc(cfg.projectId):"Firebase non configuré pour le moment — le site fonctionne en local."}</p>`;
+}
+
+/* ===== Synchronisation automatique Firebase ===== */
+let syncTimer=null,syncEnCours=false,syncEcoute=false;
+function etatSync(txt){
+  let el=document.getElementById("etatSync");
+  if(!el){ el=document.createElement("span"); el.id="etatSync"; el.className="pill";
+    el.style.cssText="position:fixed;right:10px;bottom:84px;z-index:70;background:rgba(10,14,24,.92);color:#f2b705;border:1px solid #f2b705";
+    document.body.appendChild(el); }
+  el.textContent=txt;
+}
+function programmerSync(){
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(async()=>{
+    if(syncEnCours) return programmerSync();
+    syncEnCours=true; etatSync("☁️ Synchronisation…");
+    try{ await firebaseEnvoyer(); etatSync("☁️ Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})); }
+    catch(e){ etatSync("⚠️ Hors ligne — données gardées sur l'appareil"); }
+    syncEnCours=false;
+  },2500);
+}
+async function syncApresConnexion(){
+  etatSync("☁️ Réception…");
+  try{
+    await firebaseRecevoir();
+    etatSync("☁️ Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}));
+    if(!syncEcoute){
+      syncEcoute=true;
+      const db=await chargerFirebase();
+      if(db) db.collection("signalements").onSnapshot(snap=>{
+        if(snap.metadata.hasPendingWrites) return;
+        localStorage.setItem(SIGNALEMENTS_KEY,JSON.stringify(snap.docs.map(d=>d.data())));
+        renderAdmin();
+      },()=>{});
+    }
+  }catch(e){ etatSync("⚠️ Hors ligne — données de l'appareil"); }
 }
 function panneauAdminHTML(){
   const compte=compteConnecte();
@@ -2128,7 +2164,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){
 /* ===== Sections enseignants ===== */
 const COMPTES_KEY="gestion-ecole-comptes-v1";
 function lireComptes(){ try{return JSON.parse(localStorage.getItem(COMPTES_KEY))||[]}catch(e){return[]} }
-function ecrireComptes(c){ localStorage.setItem(COMPTES_KEY,JSON.stringify(c)); }
+function ecrireComptes(c){ localStorage.setItem(COMPTES_KEY,JSON.stringify(c)); programmerSync(); }
 function compteConnecte(){
   const pseudo=sessionStorage.getItem("section-enseignant");
   return lireComptes().find(c=>c.pseudo===pseudo)||null;
@@ -2217,6 +2253,7 @@ function animationOuverture(compte){
   },2050);
 }
 function ouvrirSection(compte,parAdmin=false){
+  syncApresConnexion().then(()=>{ if(!parAdmin) renderAll(true); });
   cleDonneesActuelle="gestion-classe-section-"+compte.pseudo;
   let brut=null;
   try{ brut=localStorage.getItem(cleDonneesActuelle); }catch(e){}
