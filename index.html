@@ -344,6 +344,105 @@ button,input,select,textarea{min-height:44px}
   .grid{grid-template-columns:1fr!important}
   h1{font-size:22px}
 }
+
+/* ===== Refonte 11/12/2026 : identité sombre cyan, pro minimaliste, WCAG 2.2 AA ===== */
+:root{--accent:#0e7490;--accent-fort:#155e75;--bg:#f5f7fa;--card:#ffffff;--ink:#14202b;
+ --muted:#45586a;--line:#d7e0e8;--radius:14px}
+body{font-family:Inter,Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+header{background:#0d1622;animation:none;padding:12px 16px 10px;border-bottom:2px solid #22d3ee}
+header h1{font-size:clamp(20px,3vw,28px);letter-spacing:-.01em;text-shadow:none}
+.sub{opacity:1;color:#b9c9d6;margin-top:2px;font-size:14px}
+.toolbar{margin-top:10px;padding:12px;box-shadow:none;border:1px solid var(--line);border-radius:12px;gap:12px}
+.toolbar .group-title{color:var(--accent-fort)}
+.toolbar button{background:var(--accent);border-color:var(--accent)}
+.toolbar button.secondary{background:#fff;color:var(--accent-fort);border-color:var(--accent)}
+.toolbar button.amber{background:#f2b705;color:#231a00;border-color:#c99300}
+button{background:var(--accent);border-radius:10px;box-shadow:none}
+button.secondary{background:#e6f2f6;color:var(--accent-fort)}
+button:hover{transform:none}
+.card{box-shadow:none;animation:none}
+.card:hover{transform:none;box-shadow:none}
+.kpi{color:var(--accent-fort)}
+.bar i{background:var(--accent)}
+nav button.active{background:var(--accent);border-color:var(--accent);box-shadow:none}
+th{background:#e8f0f4;color:#17384a}
+td input{width:56px;min-height:44px;font-size:16px;background:#f2f7f9}
+td input:focus{outline:2px solid var(--accent);outline-offset:1px}
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(14,116,144,.25)}
+:focus-visible{outline:3px solid #22d3ee;outline-offset:2px}
+.pill{background:#e0f2f7;color:#155e75}
+tbody tr{animation:none}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+.form{grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr))}
+.controls input[type=text]{min-width:0}
+.tablebox{box-shadow:none}
+img{max-width:100%;height:auto}
+/* Thème sombre (classe historique body.neon, identité cyan apaisée) */
+body.neon{background:#0a0f16;color:#e8f1f8}
+body.neon header{background:#0d1622;border-bottom:2px solid #22d3ee}
+body.neon header h1{text-shadow:none;letter-spacing:-.01em}
+body.neon .sub{color:#b9c9d6}
+body.neon .toolbar,body.neon .card,body.neon .tablebox{background:#111927;border:1px solid rgba(148,197,220,.20);
+ color:#e8f1f8;backdrop-filter:none;box-shadow:none}
+body.neon .toolbar .group-title,body.neon .label,body.neon .muted{color:#a8bfd0}
+body.neon .kpi{color:#22d3ee;text-shadow:none}
+body.neon nav button{background:#111927;color:#a8bfd0;border-color:rgba(148,197,220,.25);
+ text-transform:none;letter-spacing:0;font-size:14px}
+body.neon nav button.active{background:#22d3ee;color:#04222b;box-shadow:none;border-color:#22d3ee}
+body.neon button{background:#22d3ee;color:#04222b;border:0;box-shadow:none;font-weight:700}
+body.neon button.secondary{background:transparent;color:#a5ecfa;border:1.5px solid rgba(34,211,238,.55)}
+body.neon button.amber{background:#f2b705;color:#231a00}
+body.neon button.danger{background:#3a1620;color:#ffb3c2}
+body.neon .toolbar button{background:#22d3ee;color:#04222b;border-color:#22d3ee}
+body.neon .toolbar button.secondary{background:transparent;color:#a5ecfa;border-color:rgba(34,211,238,.55)}
+body.neon .toolbar button.amber{background:#f2b705;color:#231a00;border-color:#c99300}
+body.neon .toolbar button.classe-active{background:#f2b705;color:#231a00;box-shadow:none;animation:none}
+body.neon input,body.neon select,body.neon textarea{background:#0d1622;border:1.5px solid rgba(148,197,220,.35);color:#e8f1f8}
+body.neon th{background:#16202f;color:#c4d8e6;text-transform:none;letter-spacing:0;font-size:13px}
+body.neon th,body.neon td{border-bottom-color:rgba(148,197,220,.16)}
+body.neon td.name,body.neon th.name{background:#111927}
+body.neon #tab-notes td.name,body.neon #tab-notes th.name,
+body.neon #tab-notes th:first-child,body.neon #tab-notes td:first-child{background:#111927}
+body.neon td input{background:#0d1622;color:#e8f1f8}
+body.neon tbody tr:hover{background:rgba(34,211,238,.06)}
+body.neon .alert{background:#16202f;border-color:#f2b705;color:#e8f1f8}
+body.neon .pill{background:rgba(34,211,238,.16);color:#7ce7f9}
+body.neon .pill.bad{background:rgba(255,77,141,.18);color:#ffb3c2}
+body.neon .pill.wait{background:rgba(242,183,5,.18);color:#ffd76e}
+body.neon .modal{background:#111927;color:#e8f1f8;border:1px solid rgba(148,197,220,.30);box-shadow:0 18px 44px rgba(0,0,0,.5)}
+body.neon footer{color:#a8bfd0}
+body.neon .bar{background:#1c2a3a}
+body.neon .bar i{background:#22d3ee}
+/* Fiche officielle et bulletins : toujours blancs */
+body.neon .fiche,body.neon .bulletin{background:#fff;color:#000}
+body.neon .fiche th,body.neon .fiche td{background:#fff;color:#000;border-color:#333}
+body.neon .fiche td.rouge,body.neon .fiche td.name.rouge{color:#ff0000;background:#fff}
+body.neon .bulletin th,body.neon .bulletin td{background:#fff;color:#000}
+/* Page d'ouverture noir et or : inchangée */
+#authScreen .plein{background:linear-gradient(90deg,#ffe27a,#f2b705,#ffb300);color:#1a1400;
+ font-weight:900;box-shadow:0 8px 26px rgba(242,183,5,.45)}
+body.neon #authScreen input,body.neon #authScreen select,#authScreen input,#authScreen select{
+ background:rgba(0,0,0,.6);border:1px solid rgba(242,183,5,.35);color:#fff7e0}
+#authScreen .lien{background:none;color:inherit;box-shadow:none}
+/* Navigation mobile : accent cyan */
+@media (max-width:640px){
+  #navMobile{background:rgba(13,22,34,.97);border-top:1px solid rgba(34,211,238,.45)}
+  #navMobile button{color:#c4d8e6}
+  #navMobile button.actif{color:#22d3ee}
+  .wrap{padding:0 10px}
+  header{padding:10px}
+  .toolbar{padding:10px;gap:10px}
+  .card{padding:14px}
+  td.name,th.name{min-width:150px}
+  #tab-notes td.name,#tab-notes th.name{left:40px}
+  #tab-notes th:first-child,#tab-notes td:first-child{min-width:40px}
+  td input{width:52px}
+  .controls>*{flex:1 1 auto}
+  .modal-overlay{padding:10px}
+}
+body.neon .form label,body.neon .toolbar label{color:#a8bfd0}
+.toolbar select{min-width:190px}
+@media print{body.neon{background:#fff;color:#000}header{border-bottom:none}}
 </style>
 </head>
 <body>
