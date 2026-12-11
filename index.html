@@ -835,20 +835,37 @@ async function chargerFirebase(){
 }
 async function firebaseEnvoyer(){
   const db=await chargerFirebase(); if(!db) return "non configuré";
+  const moi=compteConnecte();
   const lot=db.batch();
-  lireComptes().forEach(c=>lot.set(db.collection("comptes").doc(c.pseudo),JSON.parse(JSON.stringify(c))));
-  lireComptes().forEach(c=>{
+  const cibles=(moi&&moi.role!=="admin")?lireComptes().filter(c=>c.pseudo===moi.pseudo):lireComptes();
+  cibles.forEach(c=>lot.set(db.collection("comptes").doc(c.pseudo),JSON.parse(JSON.stringify(c))));
+  cibles.forEach(c=>{
     const brut=localStorage.getItem("gestion-classe-section-"+c.pseudo);
     if(brut) lot.set(db.collection("sections").doc(c.pseudo),{donnees:brut,maj:new Date().toISOString()});
   });
-  lireSignalements().forEach(s=>lot.set(db.collection("signalements").doc(s.id),JSON.parse(JSON.stringify(s))));
+  if(!moi||moi.role==="admin")
+    lireSignalements().forEach(s=>lot.set(db.collection("signalements").doc(s.id),JSON.parse(JSON.stringify(s))));
   await lot.commit();
   return lireComptes().length+" compte(s), "+lireSignalements().length+" signalement(s)";
 }
 async function firebaseRecevoir(){
   const db=await chargerFirebase(); if(!db) return "non configuré";
+  const moi=compteConnecte();
+  if(moi&&moi.role!=="admin"){
+    // Enseignant : uniquement son compte et sa section (règles par propriétaire)
+    const c=await db.collection("comptes").doc(moi.pseudo).get();
+    if(c.exists){
+      const comptes=lireComptes().filter(x=>x.pseudo!==moi.pseudo);
+      comptes.push(c.data());
+      localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes));
+    }
+    const s=await db.collection("sections").doc(moi.pseudo).get();
+    if(s.exists) localStorage.setItem("gestion-classe-section-"+moi.pseudo,s.data().donnees);
+    return "reçu";
+  }
+  // Administrateur : tout
   const comptes=await db.collection("comptes").get();
-  if(!comptes.empty) ecrireComptes(comptes.docs.map(d=>d.data()));
+  if(!comptes.empty) localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes.docs.map(d=>d.data())));
   const sections=await db.collection("sections").get();
   sections.forEach(d=>localStorage.setItem("gestion-classe-section-"+d.id,d.data().donnees));
   const sigs=await db.collection("signalements").get();
