@@ -2232,10 +2232,9 @@ function addSubject(){
   if(!(coef>0)||!(max>0)){ alert("Coefficient et barème doivent être des nombres positifs."); return; }
   const ev=currentEval();
   ev.matieres.push(nom.trim()); ev.coefficients.push(coef); ev.maxNotes.push(max); ev.abreviations.push(nom.trim());
-  ev.diviseur=Number(ev.diviseur)+coef;
   state.students.forEach(s=>s.notes[ev.id].push(null));
   save(); renderAll();
-  alert(`Matière « ${nom.trim()} » ajoutée à ${ev.nom}. Coefficient de division porté à ${ev.diviseur}. Pense à saisir les notes : sans note, c'est 0 attribué.`);
+  alert(`Matière « ${nom.trim()} » ajoutée à ${ev.nom}. Coefficient de division inchangé : ${ev.diviseur}. Pense à saisir les notes : sans note, c'est 0 attribué.`);
 }
 function editStudent(id){
   const s=state.students.find(x=>x.id===id); if(!s)return;
@@ -2434,7 +2433,7 @@ function goNextComposition(){
   const mats=state.matieresAnnee?.length?state.matieresAnnee:base.matieres.map((m,i)=>({nom:m,coef:base.coefficients[i],max:base.maxNotes[i],abbr:base.abreviations[i]}));
   const ev={id:"eval-"+Date.now(),nom:`Composition ${state.evaluations.length+1}`,source:"manuel",
     matieres:mats.map(m=>m.nom),coefficients:mats.map(m=>m.coef),maxNotes:mats.map(m=>m.max),abreviations:mats.map(m=>m.abbr||m.nom),
-    diviseur:mats.reduce((a,m)=>a+Number(m.coef),0),poidsPassage:1};
+    diviseur:base.diviseur,poidsPassage:1};
   state.evaluations.push(ev);
   state.students.forEach(s=>s.notes[ev.id]=Array(ev.matieres.length).fill(null));
   currentEvalId=ev.id; save(); renderAll(); switchTab("notes");
@@ -2569,10 +2568,11 @@ function saveMatieresAnnee(){
     ev.coefficients=mats.map(m=>m.coef);
     ev.maxNotes=mats.map(m=>m.max);
     ev.abreviations=mats.map(m=>m.abbr);
-    ev.diviseur=mats.reduce((a,m)=>a+Number(m.coef),0);
+    /* Diviseur saisi par l'enseignant : jamais écrasé par la somme des coefficients (12/12/2026). */
+    if(!(Number(ev.diviseur)>0)) ev.diviseur=mats.reduce((a,m)=>a+Number(m.coef),0);
   });
   save(); renderAll();
-  alert(`Matières de l'année enregistrées pour la classe de ${state.settings.classe} : ${mats.length} matières, coefficient de division ${mats.reduce((a,m)=>a+Number(m.coef),0)}. Tu peux saisir les notes.`);
+  alert(`Matières de l'année enregistrées pour la classe de ${state.settings.classe} : ${mats.length} matières. Vérifie le coefficient de division de chaque composition avant les notes : il n'est plus calculé automatiquement.`);
 }
 function saveEvaluationConfig(id){
   const ev=state.evaluations.find(e=>e.id===id); if(!ev)return;
