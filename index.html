@@ -943,6 +943,22 @@ function renderHeader(){
     : [s.etablissement, s.officiel?.maitre?`Maître du cours : ${s.officiel.maitre}`:"", s.annee, s.periode].filter(Boolean).join(" · ") || "Notes, moyennes, classement et bulletins";
   remplirAnneesScolaires();
   const toolbar=document.getElementById("toolbarPrincipale");
+  const compteAdmin=compteConnecte();
+  const adminChezLui=compteAdmin&&compteAdmin.role==="admin"
+    &&sessionStorage.getItem("section-ouverte")===compteAdmin.pseudo;
+  document.querySelectorAll("#tabs button").forEach(b=>{
+    b.classList.toggle("hidden",!!adminChezLui&&b.dataset.tab!=="admin");
+  });
+  const navMob=document.getElementById("navMobile");
+  if(navMob) navMob.classList.toggle("hidden",!!adminChezLui);
+  if(adminChezLui){
+    document.getElementById("title").textContent="Gestion de classe — Administration";
+    if(toolbar&&!document.getElementById("logoutBtnAdmin")){
+      toolbar.innerHTML='<button class="secondary" id="logoutBtnAdmin">Se déconnecter</button>';
+      document.getElementById("logoutBtnAdmin").onclick=deconnexion;
+    }
+    return;
+  }
   const compteSess=compteConnecte();
   const visualisationAdmin=compteSess&&compteSess.role==="admin"
     &&sessionStorage.getItem("section-ouverte")
@@ -3241,7 +3257,7 @@ function ouvrirSection(compte,parAdmin=false){
   document.getElementById("authScreen").classList.add("hidden");
   document.body.classList.remove("auth-ouverte");
   save(); renderAll(false); applyTheme();
-  switchTab(compte.role==="admin"||sectionComplete()?"dashboard":"data");
+  switchTab(compte.role==="admin"&&!parAdmin?"admin":(compte.role==="admin"||sectionComplete()?"dashboard":"data"));
 }
 function sectionComplete(){
   const s=state.settings, o=s.officiel||{};
