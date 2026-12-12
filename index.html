@@ -2998,11 +2998,19 @@ function etatNeuf(compte){
   neuf.settings=neuf.settings||{};
   neuf.settings.classe=compte.classe;
   neuf.settings.enseignant=(compte.nom+" "+compte.prenoms).trim();
-  neuf.settings.etablissement="";
+  neuf.settings.etablissement="EPP LALERABA";
   neuf.settings.periode="";
   neuf.settings.annee="";
-  neuf.settings.officiel={republique:"",devise:"",ministere:"",region:"",direction:"",
-    iep:"",tel:"",email:"",bp:"",reference:"",lieu:"",date:"",
+  /* En-tête officiel par défaut à la création (12/12/2026) : seuls le nom et le
+     contact du directeur, et le numéro de l'enseignant, restent à saisir.
+     Le nom de l'enseignant vient de son inscription. */
+  neuf.settings.officiel={republique:"REPUBLIQUE DE COTE D'IVOIRE",devise:"Union-Discipline-Travail",
+    ministere:"MINISTERE DE L'EDUCATION NATIONALE ET DE L'ALPHABETISATION",
+    region:"REGION DU TCHOLOGO",direction:"DIRECTION REGIONALE DE FERKESSEDOUGOU",
+    iep:"IEP de OUANGOLODOUGOU",tel:"27 36 86 68 11 / 27 36 86 68 05",
+    email:"iepouang@gmail.com",bp:"05 OUANGOLODOUGOU",
+    reference:"N° ……… /2023/MENA/DRENA-FKE/IEP/OUANG/EPP LALERABA",
+    lieu:"Ouangolodougou",date:"",
     directeur:"",telDirecteur:"",maitre:neuf.settings.enseignant,telMaitre:""};
   neuf.matieresAnnee=[]; neuf.anneeMatieres="";
   neuf.classes=[{id:"section",nom:compte.classe,annee:"",maitre:neuf.settings.enseignant,
