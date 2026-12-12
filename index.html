@@ -766,6 +766,19 @@ function switchClass(id){
   search="";
   save(); renderAll();
 }
+/* En-tête officiel : certaines sections ont enregistré des valeurs tronquées.
+   On les normalise UNIQUEMENT à l'affichage / impression / export, et
+   uniquement pour ces valeurs exactes connues (espaces et casse ignorés) :
+   toute autre région, IEP ou lieu légitime reste inchangé, et les données
+   enregistrées ne sont pas réécrites en silence. */
+function officielAffiche(o){
+  const copie={...(o||{})};
+  const cle=v=>String(v??"").trim().replace(/\s+/g," ").toUpperCase();
+  if(cle(copie.region)==="TCHOLOGO") copie.region="REGION DU TCHOLOGO";
+  if(cle(copie.iep)==="DE OUANGOLODOUGOU") copie.iep="IEP de OUANGOLODOUGOU";
+  if(cle(copie.lieu)==="EPP LALERABA") copie.lieu="Ouangolodougou";
+  return copie;
+}
 function normalizeState(){
   state.settings = Object.assign({etablissement:"EPP LALERABA",classe:"CP1",enseignant:"COULIBALY SARA",annee:"",periode:"Composition de passage",seuil:5,
     sansNoteZero:true,
@@ -1039,8 +1052,11 @@ const FIREBASE_CONFIG_DEFAUT={apiKey:"AIzaSyDX8DIOvzkOoZhM9D7vFxVTonATseGD1YY",
   appId:"1:230888660235:web:9ef7aa00624232a246560e"};
 function lireConfigFirebase(){ try{return JSON.parse(localStorage.getItem(FIREBASE_CONFIG_KEY))||FIREBASE_CONFIG_DEFAUT}catch(e){return FIREBASE_CONFIG_DEFAUT} }
 
-/* Authentification réelle par enseignant (e-mail technique + mot de passe dérivé du code) */
-async function firebaseAuthEnseignant(pseudo,code){
+/* Authentification réelle par enseignant (e-mail technique + mot de passe dérivé du code).
+   Retourne le détail {uid, cree} : "cree" dit si le compte Firebase vient d'être
+   créé par cette tentative (utile pour ne pas laisser de compte orphelin quand
+   le pseudonyme est en fait inconnu sur un nouvel appareil). */
+async function firebaseAuthDetail(pseudo,code){
   const cfg=lireConfigFirebase(); if(!cfg) return null;
   const charger=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
   if(!window.firebase){
@@ -1051,18 +1067,50 @@ async function firebaseAuthEnseignant(pseudo,code){
   if(!firebase.apps.length) firebase.initializeApp(cfg);
   const email=pseudo+"@gestion-classe-ecole.app";
   const motDePasse=await hacherCode("firebase:"+pseudo+":"+code);
-  let cred;
+  let cred, cree=false;
   try{ cred=await firebase.auth().signInWithEmailAndPassword(email,motDePasse); }
   catch(e){
-    if(e.code==="auth/user-not-found"||e.code==="auth/invalid-credential"||e.code==="auth/invalid-login-credentials"){
-      try{ cred=await firebase.auth().createUserWithEmailAndPassword(email,motDePasse); }
+    if(e.code==="auth/user-not-found"||e.code==="auth/invalid-credential"||e.code==="auth/invalid-login-credentials"||e.code==="auth/wrong-password"){
+      try{ cred=await firebase.auth().createUserWithEmailAndPassword(email,motDePasse); cree=true; }
       catch(e2){ if(e2.code==="auth/email-already-in-use") throw e; throw e2; }
     }else throw e;
   }
   const comptes=lireComptes();
   const c=comptes.find(x=>x.pseudo===pseudo);
   if(c&&c.uid!==cred.user.uid){ c.uid=cred.user.uid; localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes)); }
-  return cred.user.uid;
+  return {uid:cred.user.uid, cree};
+}
+async function firebaseAuthEnseignant(pseudo,code){
+  const detail=await firebaseAuthDetail(pseudo,code);
+  return detail?detail.uid:null;
+}
+/* Message d'erreur précis, sans aucune donnée sensible (ni code, ni contenu). */
+function messageErreurSync(e){
+  const code=(e&&e.code)||"";
+  const phase=e&&e.phaseSync?e.phaseSync+" : ":"";
+  const connus={
+    "permission-denied":"accès refusé par les règles de sécurité",
+    "unauthenticated":"session Firebase absente ou expirée",
+    "unavailable":"service injoignable (réseau)",
+    "deadline-exceeded":"délai dépassé (réseau lent)",
+    "auth/network-request-failed":"réseau injoignable",
+    "auth/invalid-credential":"identifiants refusés",
+    "auth/user-not-found":"compte Firebase introuvable",
+    "auth/wrong-password":"code refusé",
+    "auth/too-many-requests":"trop de tentatives, réessaie plus tard",
+    "resource-exhausted":"quota Firebase atteint",
+    "failed-precondition":"précondition non remplie côté Firebase",
+    "invalid-argument":"donnée refusée par Firebase (format)",
+    "not-found":"document introuvable"
+  };
+  const detail=connus[code]||(e&&e.message)||"erreur inconnue";
+  return phase+detail+(code?" ("+code+")":"");
+}
+function erreurPhase(phase,e){
+  console.warn("[sync]",phase,(e&&e.code)||"", (e&&e.message)||"");
+  const err=new Error(messageErreurSync({...e,code:e&&e.code,message:e&&e.message,phaseSync:phase}));
+  err.code=e&&e.code; err.phaseSync=phase;
+  return err;
 }
 async function chargerFirebase(){
   const cfg=lireConfigFirebase();
@@ -1081,19 +1129,59 @@ async function chargerFirebase(){
   return fbDb;
 }
 async function firebaseEnvoyer(){
-  const db=await chargerFirebase(); if(!db) return "non configuré";
+  /* Ordre imposé par les règles Firestore : le document comptes/{pseudo}
+     doit exister AVANT la section, car la règle de sections/{pseudo}
+     vérifie le propriétaire via ce document compte. Un seul lot
+     comptes+sections échoue donc pour un enseignant neuf : on envoie
+     et on attend chaque étape séparément. */
+  let db;
+  try{ db=await chargerFirebase(); }
+  catch(e){ throw erreurPhase("authentification",e); }
+  if(!db) return "non configuré";
   const moi=compteConnecte();
-  const lot=db.batch();
-  const cibles=(moi&&moi.role!=="admin")?lireComptes().filter(c=>c.pseudo===moi.pseudo):lireComptes();
-  cibles.forEach(c=>lot.set(db.collection("comptes").doc(c.pseudo),JSON.parse(JSON.stringify(c))));
-  cibles.forEach(c=>{
-    const brut=localStorage.getItem("gestion-classe-section-"+c.pseudo);
-    if(brut) lot.set(db.collection("sections").doc(c.pseudo),{donnees:brut,maj:new Date().toISOString()});
-  });
-  if(!moi||moi.role==="admin")
-    lireSignalements().forEach(s=>lot.set(db.collection("signalements").doc(s.id),JSON.parse(JSON.stringify(s))));
-  await lot.commit();
-  return lireComptes().length+" compte(s), "+lireSignalements().length+" signalement(s)";
+  // Sans session locale ouverte, on n'envoie rien : sinon un envoi programmé
+  // avant la connexion tenterait d'écrire les comptes des autres (refusé).
+  if(!moi) return "non connecté";
+  const cibles=moi.role!=="admin"?lireComptes().filter(c=>c.pseudo===moi.pseudo):lireComptes();
+  const uidActuel=(window.firebase&&firebase.apps.length&&firebase.auth().currentUser)
+    ? firebase.auth().currentUser.uid : null;
+  // Étape 1 : les comptes d'abord, en s'assurant que mon propre document
+  // porte bien l'UID de la session (c'est lui que la règle section vérifie).
+  try{
+    const lotComptes=db.batch();
+    cibles.forEach(c=>{
+      const doc=JSON.parse(JSON.stringify(c));
+      if(moi&&c.pseudo===moi.pseudo&&uidActuel) doc.uid=uidActuel;
+      lotComptes.set(db.collection("comptes").doc(c.pseudo),doc);
+    });
+    await lotComptes.commit();
+  }catch(e){ throw erreurPhase("envoi des comptes",e); }
+  if(moi&&uidActuel){
+    const comptes=lireComptes(), mien=comptes.find(c=>c.pseudo===moi.pseudo);
+    if(mien&&mien.uid!==uidActuel){ mien.uid=uidActuel; localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes)); }
+  }
+  // Étape 2 : les sections, seulement une fois les comptes en place.
+  try{
+    const lotSections=db.batch();
+    let nbSections=0;
+    cibles.forEach(c=>{
+      const brut=localStorage.getItem("gestion-classe-section-"+c.pseudo);
+      if(brut){ lotSections.set(db.collection("sections").doc(c.pseudo),{donnees:brut,maj:new Date().toISOString()}); nbSections++; }
+    });
+    if(nbSections) await lotSections.commit();
+  }catch(e){ throw erreurPhase("envoi des sections",e); }
+  // Étape 3 : les signalements (administrateur uniquement, comme avant).
+  if(moi.role==="admin"){
+    try{
+      const liste=lireSignalements();
+      if(liste.length){
+        const lotSig=db.batch();
+        liste.forEach(sg=>lotSig.set(db.collection("signalements").doc(sg.id),JSON.parse(JSON.stringify(sg))));
+        await lotSig.commit();
+      }
+    }catch(e){ throw erreurPhase("envoi des signalements",e); }
+  }
+  return cibles.length+" compte(s), "+lireSignalements().length+" signalement(s)";
 }
 async function firebaseRecevoir(){
   const db=await chargerFirebase(); if(!db) return "non configuré";
@@ -1156,7 +1244,7 @@ function programmerSync(){
     if(syncEnCours) return programmerSync();
     syncEnCours=true; etatSync("☁️ Synchronisation…");
     try{ await firebaseEnvoyer(); etatSync("☁️ Synchronisé "+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})); }
-    catch(e){ etatSync("⚠️ Non synchronisé — déconnecte-toi puis reconnecte-toi"); }
+    catch(e){ etatSync("⚠️ Non synchronisé — "+messageErreurSync(e)); }
     syncEnCours=false;
   },2500);
 }
@@ -1174,7 +1262,7 @@ async function syncApresConnexion(){
         renderAdmin();
       },()=>{});
     }
-  }catch(e){ etatSync("⚠️ Hors ligne — données de l'appareil"); }
+  }catch(e){ etatSync("⚠️ Hors ligne — données de l'appareil ("+messageErreurSync(e)+")"); }
 }
 function panneauAdminHTML(){
   const compte=compteConnecte();
@@ -1245,11 +1333,11 @@ function bindPanneauAdmin(){
   const fbEnv=document.getElementById("fbEnvoyer");
   if(fbEnv) fbEnv.onclick=async()=>{ fbEtat.textContent="Envoi en cours…";
     try{ const bilan=await firebaseEnvoyer(); fbEtat.textContent="✅ Données envoyées vers Firebase : "+bilan+"."; }
-    catch(e){ fbEtat.textContent="❌ Échec de l'envoi : "+(e.code||e.message||e); } };
+    catch(e){ fbEtat.textContent="❌ Échec de l'envoi : "+messageErreurSync(e); } };
   const fbRec=document.getElementById("fbRecevoir");
   if(fbRec) fbRec.onclick=async()=>{ fbEtat.textContent="Réception en cours…";
     try{ await firebaseRecevoir(); alert("✅ Données reçues depuis Firebase."); renderAll(true); }
-    catch(e){ fbEtat.textContent="❌ Échec de la réception : "+(e.code||e.message||e); } };
+    catch(e){ fbEtat.textContent="❌ Échec de la réception : "+messageErreurSync(e); } };
   const imp=document.getElementById("adminImport");
   if(imp) imp.onchange=()=>{
     const fichier=imp.files[0]; if(!fichier) return;
@@ -2055,7 +2143,7 @@ function appreciation(m){
   if(m>=s.passable)return "Passable"; if(m>=s.insuffisant)return "Insuffisant"; return "À renforcer";
 }
 function ficheOfficielleHTML(ev=currentEval()){
-  const o=state.settings.officiel, s=state.settings, st=stats(ev);
+  const o=officielAffiche(state.settings.officiel), s=state.settings, st=stats(ev);
   const {map,complete}=ranks(ev);
   const incomplete=state.students.filter(x=>!result(x,ev).complete).sort((a,b)=>a.numero-b.numero);
   const ordered=[...complete.map(x=>({s:x.s,r:x.r})),...incomplete.map(x=>({s:x,r:result(x,ev)}))];
@@ -2154,7 +2242,7 @@ function bulletinHTML(s,ev=currentEval()){
   </div>`;
 }
 function officialHeaderHTML(titre,sansLieuDate=false){
-  const o=state.settings.officiel, s=state.settings;
+  const o=officielAffiche(state.settings.officiel), s=state.settings;
   return `<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #14532d;padding-bottom:12px;margin-bottom:16px">
     <div style="flex:1;text-align:center;font-size:13px;line-height:1.45">
       <img src="${LOGO_ECOLE}" alt="" style="height:54px"><br>
@@ -2265,7 +2353,7 @@ function renderData(){
        ["bp","BP"],["reference","Référence"],["lieu","Lieu"],["date","Date"],
        ["directeur","Le directeur"],["telDirecteur","Tél. directeur"],
        ["maitre","Le maître du cours"],["telMaitre","Tél. maître"]]
-       .map(([k,label])=>`<label>${label}<input type="text" data-official="${k}" value="${esc(s.officiel[k])}"></label>`).join("")}
+       .map(([k,label])=>`<label>${label}<input type="text" data-official="${k}" value="${esc(officielAffiche(s.officiel)[k])}"></label>`).join("")}
   </div></div>
   <div style="height:14px"></div>
   <div class="card"><h2>Matières de l'année en cours — à saisir avant les notes</h2>
@@ -2452,7 +2540,7 @@ function base64Bytes(b64){
 }
 function colName(n){ let s=""; n++; while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26);} return s; }
 function exportExcelFiche(){
-  const ev=currentEval(), o=state.settings.officiel, s=state.settings, st=stats(ev);
+  const ev=currentEval(), o=officielAffiche(state.settings.officiel), s=state.settings, st=stats(ev);
   const {map,complete}=ranks(ev);
   const incomplete=state.students.filter(x=>!result(x,ev).complete).sort((a,b)=>a.numero-b.numero);
   const ordered=[...complete.map(x=>({s:x.s,r:x.r})),...incomplete.map(x=>({s:x,r:result(x,ev)}))];
@@ -2781,7 +2869,7 @@ function verificationHTML(graine,libelle){
   </div>`;
 }
 function pageGardeClassementHTML(ev){
-  const s=state.settings,o=s.officiel,st=stats(ev);
+  const s=state.settings,o=officielAffiche(s.officiel),st=stats(ev);
   const dateJour=new Date().toLocaleDateString("fr-FR",{day:"numeric",month:"long",year:"numeric"});
   return `<div class="page-garde">
     ${officialHeaderHTML("Classement général")}
@@ -3079,15 +3167,104 @@ document.getElementById("creaBtn").onclick=async()=>{
   err.textContent="";
   animationOuverture(compte);
 };
+/* Nouvel appareil : le pseudonyme n'est pas dans le registre local, mais la
+   section existe peut-être déjà en ligne. On s'authentifie, on récupère
+   uniquement SON compte et SA section (règles par propriétaire), on les
+   installe localement sans doublon, puis on ouvre. Messages distincts :
+   pseudonyme inconnu / code incorrect / hors ligne / accès bloqué.
+   Aucun écrasement silencieux d'une section locale différente. */
+async function recupererSectionEnLigne(pseudo,code,err){
+  let detail;
+  try{ detail=await firebaseAuthDetail(pseudo,code); }
+  catch(e){
+    const codeErr=(e&&e.code)||"";
+    if(codeErr==="auth/invalid-credential"||codeErr==="auth/invalid-login-credentials"||codeErr==="auth/wrong-password")
+      err.textContent="Code d'accès incorrect pour ce pseudonyme.";
+    else if(codeErr==="auth/too-many-requests")
+      err.textContent="Trop de tentatives. Attends un moment puis réessaie.";
+    else
+      err.textContent="Hors ligne ou service injoignable : impossible de vérifier ce pseudonyme pour le moment. Réessaie avec une connexion internet.";
+    console.warn("[connexion nouvel appareil]",codeErr||(e&&e.message)||"");
+    return;
+  }
+  if(!detail){ err.textContent="Hors ligne : synchronisation non configurée sur cet appareil."; return; }
+  let compteDistant=null, sectionDistante=null;
+  try{
+    const db=await chargerFirebase();
+    if(!db) throw new Error("non configuré");
+    let docCompte=null;
+    try{ docCompte=await db.collection("comptes").doc(pseudo).get(); }
+    catch(e){
+      // Règles par propriétaire : lire un document compte absent (ou celui
+      // d'un autre UID) est refusé en permission-denied, pas renvoyé absent.
+      // Après une authentification réussie, ce refus signifie donc :
+      // pseudonyme inconnu ou section inaccessible avec ce code.
+      if(!e||e.code!=="permission-denied") throw e;
+    }
+    if(docCompte&&docCompte.exists){
+      compteDistant=docCompte.data();
+      const docSection=await db.collection("sections").doc(pseudo).get();
+      if(docSection.exists) sectionDistante=docSection.data().donnees;
+    }
+  }catch(e){
+    err.textContent="Hors ligne ou service injoignable : impossible de récupérer ta section pour le moment. Réessaie avec une connexion internet.";
+    console.warn("[connexion nouvel appareil]",(e&&e.code)||(e&&e.message)||"");
+    if(window.firebase&&firebase.apps.length) firebase.auth().signOut().catch(()=>{});
+    return;
+  }
+  if(!compteDistant){
+    // Pseudonyme inconnu en ligne. Si cette tentative vient de créer le
+    // compte Firebase, on le supprime pour ne pas réserver le pseudonyme
+    // ni laisser de compte orphelin.
+    try{
+      const u=window.firebase&&firebase.apps.length?firebase.auth().currentUser:null;
+      if(detail.cree&&u&&u.delete) await u.delete();
+      else if(window.firebase&&firebase.apps.length) await firebase.auth().signOut();
+    }catch(e){}
+    err.textContent=detail.cree
+      ? "Pseudonyme inconnu : aucune section en ligne avec ce pseudonyme. Crée ta section si c'est ta première fois."
+      : "Pseudonyme inconnu ou section inaccessible avec ce code : aucune section récupérable en ligne pour ce pseudonyme.";
+    return;
+  }
+  if(compteDistant.codeHash && await hacherCode(code)!==compteDistant.codeHash){
+    if(window.firebase&&firebase.apps.length) firebase.auth().signOut().catch(()=>{});
+    err.textContent="Code d'accès incorrect pour ce pseudonyme.";
+    return;
+  }
+  if(compteDistant.bloque){
+    if(window.firebase&&firebase.apps.length) firebase.auth().signOut().catch(()=>{});
+    err.textContent="Accès bloqué par l'administrateur. Contacte l'administration de l'école.";
+    return;
+  }
+  const cleSection="gestion-classe-section-"+pseudo;
+  const locale=localStorage.getItem(cleSection);
+  if(sectionDistante&&locale&&locale!==sectionDistante){
+    const remplacer=confirm("Attention : une section locale différente existe déjà sur cet appareil pour « "+pseudo+" ».\n\nOK = la remplacer par la section en ligne.\nAnnuler = garder la section locale et ne pas ouvrir.");
+    if(!remplacer){
+      if(window.firebase&&firebase.apps.length) firebase.auth().signOut().catch(()=>{});
+      err.textContent="Section locale conservée : rien n'a été écrasé. Connecte-toi depuis l'appareil habituel ou demande à l'administrateur.";
+      return;
+    }
+  }
+  // Installation locale sans doublon et sans déclencher d'envoi prématuré.
+  const compte={...compteDistant,pseudo,uid:detail.uid};
+  const comptes=lireComptes().filter(c=>c.pseudo!==pseudo);
+  comptes.push(compte);
+  localStorage.setItem(COMPTES_KEY,JSON.stringify(comptes));
+  if(sectionDistante) localStorage.setItem(cleSection,sectionDistante);
+  err.textContent="";
+  animationOuverture(compte);
+}
 document.getElementById("loginBtn").onclick=async()=>{
   const pseudo=document.getElementById("loginPseudo").value.trim().toLowerCase();
   const code=document.getElementById("loginCode").value;
   const err=document.getElementById("loginErreur");
+  if(!pseudo||!code) return err.textContent="Donne ton pseudonyme et ton code d'accès.";
   const compte=lireComptes().find(c=>c.pseudo===pseudo);
-  if(!compte) return err.textContent="Pseudonyme inconnu. Crée ta section si c'est ta première fois.";
+  if(!compte) return recupererSectionEnLigne(pseudo,code,err);
   if(await hacherCode(code)!==compte.codeHash) return err.textContent="Code d'accès incorrect.";
   if(compte.bloque) return err.textContent="Accès bloqué par l'administrateur. Contacte l'administration de l'école.";
-  try{ await firebaseAuthEnseignant(pseudo,code); }catch(e){ etatSync("⚠️ Authentification Firebase refusée : "+(e.code||e.message)); }
+  try{ await firebaseAuthEnseignant(pseudo,code); }catch(e){ etatSync("⚠️ Authentification Firebase refusée : "+messageErreurSync(e)); }
   err.textContent="";
   animationOuverture(compte);
 };
