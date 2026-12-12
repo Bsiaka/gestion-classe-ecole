@@ -936,7 +936,11 @@ function renderHeader(){
   const s=state.settings;
   remplirAnneesScolaires();
   document.getElementById("title").textContent = `Gestion de classe ${s.classe||""}`.trim();
-  document.getElementById("subtitle").textContent = [s.etablissement, s.officiel?.maitre?`Maître du cours : ${s.officiel.maitre}`:"", s.annee, s.periode].filter(Boolean).join(" · ") || "Notes, moyennes, classement et bulletins";
+  const compteTitre=compteConnecte();
+  document.getElementById("subtitle").textContent = (compteTitre&&compteTitre.role==="admin"
+    &&sessionStorage.getItem("section-ouverte")===compteTitre.pseudo)
+    ? "Administrateur : Bahikoro Siaka"
+    : [s.etablissement, s.officiel?.maitre?`Maître du cours : ${s.officiel.maitre}`:"", s.annee, s.periode].filter(Boolean).join(" · ") || "Notes, moyennes, classement et bulletins";
   remplirAnneesScolaires();
   const toolbar=document.getElementById("toolbarPrincipale");
   const compteSess=compteConnecte();
