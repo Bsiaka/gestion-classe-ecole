@@ -144,7 +144,7 @@ body.neon footer{color:#7fa3b8}
 
 /* ===== Formulaire élève pas à pas ===== */
 .modal-overlay{position:fixed;inset:0;background:rgba(3,10,20,.68);backdrop-filter:blur(5px);
- display:flex;align-items:center;justify-content:center;z-index:60;padding:16px}
+ display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
 .modal{background:#fff;color:#17231c;border-radius:16px;max-width:440px;width:100%;padding:22px;
  box-shadow:0 24px 60px rgba(0,0,0,.4);animation:fonduMontee .35s ease both}
 body.neon .modal{background:rgba(14,26,48,.96);color:#dff6ff;border:1px solid rgba(34,230,255,.35);
@@ -649,6 +649,7 @@ body:not(.neon) .dash-soutien li{background:#fff8dd}
       <div class="dock" id="dockLogin"><button class="plein" id="loginBtn">Ouvrir ma section</button></div>
       <div class="auth-indice" id="indiceLogin">Deux champs à remplir, et le bouton arrête de fuir. Tab et Entrée marchent toujours.</div>
       <div class="centre"><button class="lien" id="versCreation">Pas encore de section ? C'est juste à côté →</button></div>
+      <div class="centre"><button class="lien" id="versReset">🔑 Mot de passe oublié ?</button></div>
       <div class="centre"><button class="lien" id="versAdmin" style="font-weight:900;color:#f2b705">👑 Administrateur</button></div>
     </div>
     <div class="auth-ou"><span>ou</span></div>
@@ -1043,6 +1044,118 @@ function panneauSignalementsHTML(){
     <tbody>${lignes}</tbody></table></div>`;
 }
 
+
+/* ===== Mot de passe oublié (brouillon v2, multi-appareils) =====
+   Flux : demande + justificatif obligatoire -> décision administrateur ->
+   code temporaire posé par l'admin -> l'enseignant se connecte avec ce code
+   temporaire puis choisit immédiatement son nouveau code.
+   En production, la demande part dans Firestore (collection demandesReset,
+   création non connectée limitée par les règles) et l'admin supprime l'ancien
+   compte Auth dans la console Firebase pour que la connexion au code
+   temporaire recrée le compte. Aucun reset avec le seul pseudonyme. */
+const RESET_KEY="gestion-ecole-demandes-reset-v1";
+function lireDemandesReset(){ try{return JSON.parse(localStorage.getItem(RESET_KEY))||[]}catch(e){return[]} }
+function ecrireDemandesReset(l){ localStorage.setItem(RESET_KEY,JSON.stringify(l)); }
+function demanderReset(){
+  const fond=document.createElement("div"); fond.className="modal-overlay";
+  fond.innerHTML=`<div class="modal" role="dialog" aria-modal="true">
+    <h2>🔑 Mot de passe oublié</h2>
+    <p class="muted">Donne ton pseudonyme et un justificatif. L'administrateur
+    décidera d'accepter ou de refuser selon ton justificatif. Aucune
+    réinitialisation automatique.</p>
+    <label>Pseudonyme<input id="resetPseudo" autocomplete="username"></label>
+    <label>Justificatif (obligatoire)<textarea id="resetJustif" rows="4" style="width:100%;box-sizing:border-box"
+      placeholder="Ex. Je suis l'enseignante de CP1, je peux confirmer mon identité auprès du directeur…"></textarea></label>
+    <div class="erreur" id="resetErreur"></div>
+    <div class="nav-modal"><button class="secondary" data-act="annuler">Annuler</button>
+    <span class="spacer"></span><button data-act="envoyer">Envoyer la demande</button></div></div>`;
+  document.body.appendChild(fond);
+  fond.querySelector('[data-act="annuler"]').onclick=()=>fond.remove();
+  fond.querySelector('[data-act="envoyer"]').onclick=async()=>{
+    const pseudo=fond.querySelector("#resetPseudo").value.trim().toLowerCase();
+    const justif=fond.querySelector("#resetJustif").value.trim();
+    const err=fond.querySelector("#resetErreur");
+    if(!pseudo) return err.textContent="Donne ton pseudonyme.";
+    if(justif.length<10) return err.textContent="Justificatif obligatoire : explique ta situation (10 caractères minimum).";
+    const demande={id:"reset-"+Date.now(),pseudo,justificatif:justif,
+      date:new Date().toISOString(),statut:"en-attente"};
+    const liste=lireDemandesReset(); liste.push(demande); ecrireDemandesReset(liste);
+    try{ await envoyerDemandeResetFirebase(demande); }catch(e){}
+    fond.remove();
+    alert("Demande envoyée. L'administrateur décidera selon ton justificatif. Si elle est acceptée, il te transmettra un code temporaire par un canal sûr.");
+  };
+}
+async function chargerFirebaseSansAuth(){
+  const cfg=lireConfigFirebase(); if(!cfg||!cfg.apiKey) return null;
+  if(!window.firebase||!firebase.apps){
+    const charger=src=>new Promise((ok,ko)=>{const s=document.createElement("script");s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+    await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
+    await charger("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js");
+  }
+  if(!firebase.apps.length) firebase.initializeApp(cfg);
+  return firebase.firestore();
+}
+async function envoyerDemandeResetFirebase(demande){
+  const db=await chargerFirebaseSansAuth(); if(!db) return;
+  await db.collection("demandesReset").doc(demande.id).set(demande);
+}
+function panneauDemandesResetHTML(){
+  const liste=lireDemandesReset().filter(d=>d.statut==="en-attente");
+  if(!liste.length) return `<h3 style="margin-top:20px">🔑 Demandes de mot de passe oublié</h3>
+    <p class="muted">Aucune demande en attente.</p>`;
+  const lignes=[...liste].reverse().map(d=>`<tr>
+    <td>${new Date(d.date).toLocaleString("fr-FR")}</td>
+    <td class="name"><strong>${esc(d.pseudo)}</strong></td>
+    <td class="name">${esc(d.justificatif)}</td>
+    <td><button data-reset-accepter="${d.id}">✅ Accepter</button>
+      <button class="danger" data-reset-refuser="${d.id}">Refuser</button></td></tr>`).join("");
+  return `<h3 style="margin-top:20px">🔑 Demandes de mot de passe oublié (${liste.length} en attente)</h3>
+    <div class="tablebox"><table><thead><tr><th>Date</th><th class="name">Pseudonyme</th>
+    <th class="name">Justificatif</th><th>Décision</th></tr></thead><tbody>${lignes}</tbody></table></div>`;
+}
+function brancherDemandesReset(){
+  document.querySelectorAll("[data-reset-refuser]").forEach(b=>b.onclick=()=>{
+    const liste=lireDemandesReset(); const d=liste.find(x=>x.id===b.dataset.resetRefuser);
+    if(d){ d.statut="refusee"; d.justificatif=""; ecrireDemandesReset(liste); programmerSync(); renderAll(true); }
+  });
+  document.querySelectorAll("[data-reset-accepter]").forEach(b=>b.onclick=async()=>{
+    const liste=lireDemandesReset(); const d=liste.find(x=>x.id===b.dataset.resetAccepter);
+    if(!d) return;
+    const comptes=lireComptes(); const cible=comptes.find(c=>c.pseudo===d.pseudo);
+    if(!cible){ alert("Pseudonyme introuvable dans les comptes connus : vérifie avant d'accepter."); return; }
+    const temporaire=String(Math.floor(100000+Math.random()*900000));
+    cible.codeHash=await hacherCode(temporaire); cible.doitChangerCode=true;
+    ecrireComptes(comptes);
+    d.statut="acceptee"; d.justificatif=""; ecrireDemandesReset(liste);
+    programmerSync(); renderAll(true);
+    alert("Code temporaire pour "+d.pseudo+" : "+temporaire+"\n\nTransmets-le par un canal sûr. Pense aussi à supprimer l'ancien compte Auth de cet enseignant dans la console Firebase, sinon sa connexion au code temporaire sera refusée. À sa connexion, il devra choisir son nouveau code.");
+  });
+}
+function forcerChangementCode(compte){
+  if(!compte||!compte.doitChangerCode) return;
+  const fond=document.createElement("div"); fond.className="modal-overlay";
+  fond.innerHTML=`<div class="modal" role="dialog" aria-modal="true">
+    <h2>🔑 Choisis ton nouveau code</h2>
+    <p class="muted">Tu t'es connecté avec un code temporaire. Choisis maintenant ton nouveau code d'accès personnel.</p>
+    <label>Nouveau code<input id="nvCode" type="password" autocomplete="new-password"></label>
+    <label>Confirme le nouveau code<input id="nvCode2" type="password" autocomplete="new-password"></label>
+    <div class="erreur" id="nvErreur"></div>
+    <div class="nav-modal"><span class="spacer"></span><button data-act="ok">Valider mon nouveau code</button></div></div>`;
+  document.body.appendChild(fond);
+  fond.querySelector('[data-act="ok"]').onclick=async()=>{
+    const c1=fond.querySelector("#nvCode").value, c2=fond.querySelector("#nvCode2").value;
+    const err=fond.querySelector("#nvErreur");
+    if(c1.length<4) return err.textContent="Code d'accès : 4 caractères minimum.";
+    if(c1!==c2) return err.textContent="Les deux codes ne sont pas identiques.";
+    const comptes=lireComptes(); const moi=comptes.find(c=>c.pseudo===compte.pseudo);
+    if(moi){ moi.codeHash=await hacherCode(c1); delete moi.doitChangerCode; ecrireComptes(comptes); }
+    try{ const u=window.firebase&&firebase.apps.length?firebase.auth().currentUser:null;
+      if(u&&u.updatePassword) await u.updatePassword(await hacherCode("firebase:"+compte.pseudo+":"+c1)); }catch(e){}
+    programmerSync(); fond.remove();
+    alert("Nouveau code enregistré. Garde-le précieusement.");
+  };
+}
+
 /* ===== Firebase (Google) — base de données temps réel ===== */
 const FIREBASE_CONFIG_KEY="gestion-ecole-firebase-config";
 let fbDb=null;
@@ -1180,6 +1293,14 @@ async function firebaseEnvoyer(){
         await lotSig.commit();
       }
     }catch(e){ throw erreurPhase("envoi des signalements",e); }
+    try{
+      const demandes=lireDemandesReset();
+      if(demandes.length){
+        const lotDem=db.batch();
+        demandes.forEach(d=>lotDem.set(db.collection("demandesReset").doc(d.id),JSON.parse(JSON.stringify(d))));
+        await lotDem.commit();
+      }
+    }catch(e){ throw erreurPhase("envoi des demandes de mot de passe",e); }
   }
   return cibles.length+" compte(s), "+lireSignalements().length+" signalement(s)";
 }
@@ -1205,6 +1326,10 @@ async function firebaseRecevoir(){
   sections.forEach(d=>localStorage.setItem("gestion-classe-section-"+d.id,d.data().donnees));
   const sigs=await db.collection("signalements").get();
   if(!sigs.empty) localStorage.setItem(SIGNALEMENTS_KEY,JSON.stringify(sigs.docs.map(d=>d.data())));
+  try{
+    const demandes=await db.collection("demandesReset").get();
+    if(!demandes.empty) localStorage.setItem(RESET_KEY,JSON.stringify(demandes.docs.map(d=>d.data())));
+  }catch(e){}
   return "reçu";
 }
 function panneauFirebaseHTML(){
@@ -1315,7 +1440,7 @@ function panneauAdminHTML(){
          Quand un enseignant créera sa section ici, sa carte apparaîtra à cet endroit :
          clic sur son nom pour visualiser ses données, boutons pour bloquer ou supprimer.</p>`:""}
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(280px,1fr))">${cartes}</div>
-    ${panneauSignalementsHTML()}${panneauFirebaseHTML()}
+    ${panneauDemandesResetHTML()}${panneauSignalementsHTML()}${panneauFirebaseHTML()}
   </div><div style="height:14px"></div>`;
 }
 function bindPanneauAdmin(){
@@ -1368,6 +1493,7 @@ function bindPanneauAdmin(){
       : `Accès de ${cible.nom} ${cible.prenoms} (${cible.pseudo}) débloqué.`);
     renderAll(true);
   });
+  brancherDemandesReset();
   document.querySelectorAll("[data-signal-traite]").forEach(b=>b.onclick=()=>{
     const liste=lireSignalements();
     const s=liste.find(x=>x.id===b.dataset.signalTraite);
@@ -3070,6 +3196,7 @@ function animationOuverture(compte){
   },2050);
 }
 function ouvrirSection(compte,parAdmin=false){
+  setTimeout(()=>forcerChangementCode(compte),600);
   syncApresConnexion().then(()=>{ if(!parAdmin) renderAll(true); });
   cleDonneesActuelle="gestion-classe-section-"+compte.pseudo;
   let brut=null;
@@ -3129,6 +3256,7 @@ function afficherAuth(){
   document.getElementById("authLogin").classList.toggle("hidden",comptes.length===0);
   document.getElementById("authCreate").classList.toggle("hidden",comptes.length!==0);
 }
+document.getElementById("versReset").onclick=demanderReset;
 document.getElementById("versAdmin").onclick=()=>{
   document.getElementById("loginTitre").textContent="👑 Connexion administrateur";
   const champ=document.getElementById("loginPseudo");
