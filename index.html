@@ -856,10 +856,10 @@ function result(student, ev=currentEval()){
   const totalMax = ev.maxNotes.reduce((a,b)=>a+Number(b),0);
   let moyenne = null;
   if(complete){
-    let points=0;
-    notes.forEach((n,i)=>{ if(isNum(n)){ const c=Number(ev.coefficients[i])||1, m=Number(ev.maxNotes[i])||10;
-      points += (Number(n)/m*10)*c; } });
-    moyenne = points / (Number(ev.diviseur)||ev.matieres.length);
+    /* Règle de l'enseignant (12/12/2026) : moyenne = TOTAL brut des notes
+       divisé par le coefficient de division choisi, sans conversion préalable
+       de chaque note sur 10. Ex. total 158, diviseur 8,5 -> 18,59. */
+    moyenne = total / (Number(ev.diviseur)||ev.matieres.length);
   }
   return {notes, filled, absents, sansNote, complete, total:complete?total:null, totalMax, moyenne};
 }
