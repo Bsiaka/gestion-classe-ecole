@@ -3297,9 +3297,34 @@ document.getElementById("creaBtn").onclick=async()=>{
   if(pseudo==="bsiaka" && await hacherCode(code)!=="5b93fc5b1731572d3a97a6f2fe8065fef7e5ce70d489e43539537522f013960b")
     return err.textContent="Création refusée.";
   if(comptes.some(c=>c.pseudo===pseudo)) return err.textContent="Ce pseudonyme est déjà pris, choisis-en un autre.";
+  /* Création en ligne d'abord (12/12/2026, modèle abonnement) : le compte
+     Auth et les documents compte+section doivent être confirmés dans
+     Firebase AVANT l'ouverture. Hors ligne ou échec = message clair, aucun
+     compte local fantôme, nettoyage du compte Auth orphelin si besoin. */
+  if(!navigator.onLine) return err.textContent="Création impossible hors ligne : connecte-toi à internet puis réessaie. Aucun compte n'a été créé.";
   const compte={pseudo,nom,prenoms,classe,role:pseudo==="bsiaka"?"admin":"enseignant",codeHash:await hacherCode(code),creeLe:new Date().toISOString()};
+  err.textContent="Création en ligne en cours…";
+  let detail=null;
+  try{
+    detail=await firebaseAuthDetail(pseudo,code);
+    if(!detail||!detail.uid) throw new Error("auth");
+    compte.uid=detail.uid;
+    const db=await chargerFirebase();
+    if(!db) throw new Error("config");
+    await db.collection("comptes").doc(pseudo).set(JSON.parse(JSON.stringify(compte)));
+    const neuf=etatNeuf(compte);
+    await db.collection("sections").doc(pseudo).set({donnees:JSON.stringify(neuf),maj:new Date().toISOString()});
+    localStorage.setItem("gestion-classe-section-"+pseudo,JSON.stringify(neuf));
+  }catch(e){
+    const codeErr=(e&&e.code)||"";
+    try{ const u=window.firebase&&firebase.apps.length?firebase.auth().currentUser:null;
+      if(detail&&detail.cree&&u&&u.delete) await u.delete();
+      else if(window.firebase&&firebase.apps.length) await firebase.auth().signOut(); }catch(e2){}
+    if(codeErr==="auth/email-already-in-use"||codeErr==="permission-denied")
+      return err.textContent="Ce pseudonyme est déjà pris en ligne. Connecte-toi avec ton code, ou choisis un autre pseudonyme. Aucun compte n'a été créé ici.";
+    return err.textContent="Création impossible pour le moment (réseau ou service injoignable). Aucun compte n'a été créé : réessaie avec une bonne connexion.";
+  }
   comptes.push(compte); ecrireComptes(comptes);
-  try{ compte.uid=await firebaseAuthEnseignant(pseudo,code); ecrireComptes(comptes); }catch(e){}
   err.textContent="";
   animationOuverture(compte);
 };
