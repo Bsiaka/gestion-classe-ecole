@@ -594,7 +594,7 @@ body:not(.neon) .dash-soutien li{background:#fff8dd}
 <header><div class="wrap">
 <h1 id="title">Gestion de classe CP1</h1>
 <div class="sub" id="subtitle">Notes, moyennes, classement et bulletins — fonctionne hors connexion</div>
-<div class="toolbar">
+<div class="toolbar" id="toolbarPrincipale">
 <div class="group"><span class="group-title">Ma section</span><div class="row" id="sectionInfo"></div></div>
 <div class="group"><span class="group-title">Affichage</span><div class="row">
 <button class="secondary" id="themeBtn">Thème néon futuriste</button>
@@ -938,6 +938,20 @@ function renderHeader(){
   document.getElementById("title").textContent = `Gestion de classe ${s.classe||""}`.trim();
   document.getElementById("subtitle").textContent = [s.etablissement, s.officiel?.maitre?`Maître du cours : ${s.officiel.maitre}`:"", s.annee, s.periode].filter(Boolean).join(" · ") || "Notes, moyennes, classement et bulletins";
   remplirAnneesScolaires();
+  const toolbar=document.getElementById("toolbarPrincipale");
+  const compteSess=compteConnecte();
+  const visualisationAdmin=compteSess&&compteSess.role==="admin"
+    &&sessionStorage.getItem("section-ouverte")
+    &&sessionStorage.getItem("section-ouverte")!==compteSess.pseudo;
+  if(toolbar){
+    if(visualisationAdmin){
+      toolbar.innerHTML='<button id="retourAdminHaut">← Retour à l\'Administration</button>';
+      const rb=document.getElementById("retourAdminHaut");
+      if(rb) rb.onclick=()=>{ const moi=compteConnecte(); if(moi){ ouvrirSection(moi,true); setTimeout(()=>switchTab("admin"),50); } };
+    }else if(!document.getElementById("sectionInfo")){
+      location.reload();
+    }
+  }
   const cb=document.getElementById("sectionInfo");
   if(cb){
     const compte=compteConnecte();
@@ -3206,6 +3220,12 @@ function ouvrirSection(compte,parAdmin=false){
       ? JSON.parse(localStorage.getItem(STORAGE_KEY)||JSON.stringify(INITIAL_DATA))
       : etatNeuf(compte));
   normalizeState();
+  if(compte.role==="admin"){
+    /* L'administrateur gère, il ne prend pas de classe : aucune liste d'élèves
+       de test dans sa section (12/12/2026). */
+    state.students=[];
+    if(Array.isArray(state.classes)) state.classes.forEach(c=>c.students=[]);
+  }
   state.settings.classe=compte.classe;
   state.settings.enseignant=(compte.nom+" "+compte.prenoms).trim();
   if(state.settings.officiel) state.settings.officiel.maitre=state.settings.enseignant;
