@@ -1451,10 +1451,10 @@ function panneauAdminHTML(){
     <h2>👑 Administration — vue d'ensemble</h2>
     <p class="muted">Connecté en administrateur (${esc(compte.pseudo)}). Suis chaque compartiment,
     ouvre une section pour la corriger, bloque l'accès d'un enseignant ou supprime sa section.</p>
-    <div class="alert"><strong>Stockage local :</strong> chaque navigateur garde ses sections sur son propre appareil.
-    Un enseignant inscrit sur un autre téléphone ou navigateur n'apparaît ici qu'après import de sa sauvegarde :
-    l'enseignant exporte sa sauvegarde dans « Données &amp; réglages », te l'envoie, et tu l'importes ci-dessous.
-    Le serveur partagé, prévu dans la mission dynamique, rendra cette étape automatique.</div>
+    <div class="alert"><strong>Sections en ligne :</strong> chaque section est créée en ligne
+    et synchronisée automatiquement avec la base Firebase. Un enseignant inscrit sur son téléphone
+    ou son ordinateur apparaît ici sans import de sauvegarde. L'import ci-dessous ne sert qu'en secours,
+    pour restaurer une ancienne sauvegarde.</div>
     <p><label class="secondary" style="display:inline-block;padding:10px 16px;border-radius:10px;cursor:pointer">
       📥 Importer la sauvegarde d'un enseignant
       <input type="file" id="adminImport" accept=".json,application/json" class="hidden"></label></p>
